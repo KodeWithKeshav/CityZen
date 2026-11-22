@@ -1,83 +1,31 @@
-import { useEffect, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
-import { LuLocateFixed, LuLoaderCircle, LuMapPin, LuImage, LuPencil } from 'react-icons/lu'
+import { LuLocateFixed, LuLoaderCircle, LuMapPin, LuImage, LuPencil, LuShieldCheck, LuTriangleAlert } from 'react-icons/lu'
 import { categoryMeta, spring } from './constants'
-import { StepHeading, Toggle } from './ui'
+import { Button, StepHeading, Toggle } from './ui'
+import LocationMap from './LocationMap'
 
-const DEFAULT_CENTER = [
-  Number(import.meta.env.VITE_MAP_DEFAULT_LAT) || 20.5937,
-  Number(import.meta.env.VITE_MAP_DEFAULT_LNG) || 78.9629,
-]
-
-const pinIcon = L.divIcon({
-  className: 'cz-pin',
-  html: '<div class="cz-pin__head"><div class="cz-pin__dot"></div></div><div class="cz-pin__shadow"></div>',
-  iconSize: [36, 48],
-  iconAnchor: [18, 44],
-})
-
-function FlyTo({ position }) {
-  const map = useMap()
-  const last = useRef(null)
-  useEffect(() => {
-    if (!position) return
-    const key = position.join(',')
-    if (last.current === key) return
-    const first = last.current === null
-    last.current = key
-    if (first) map.setView(position, 17)
-    else map.flyTo(position, Math.max(map.getZoom(), 16), { duration: 0.6 })
-  }, [position, map])
-  return null
-}
-
-function ClickToMove({ onMove }) {
-  useMapEvents({ click: e => onMove(e.latlng.lat, e.latlng.lng) })
-  return null
-}
+// GPS fixes worse than this are usually Wi-Fi/IP estimates (e.g. desktops).
+const APPROXIMATE_ACCURACY_M = 150
 
 /**
- * Step 3: confirm location on a map (draggable pin), privacy switch and a
- * compact summary, then send.
+ * Step 3: the location comes only from the device's GPS (the pin cannot be
+ * moved, so reports can't be placed somewhere the citizen isn't), plus the
+ * privacy switch and a compact summary, then send.
  */
-export default function ConfirmStep({ form, location, onMovePin, onLocate, onHideExactChange, goToStep }) {
+export default function ConfirmStep({ form, location, onLocate, onHideExactChange, goToStep }) {
   const { t } = useTranslation('complaint')
-  const position = location.lat != null && location.lng != null ? [location.lat, location.lng] : null
+  const hasFix = location.lat != null && location.lng != null
   const meta = categoryMeta(form.category)
-  const eventHandlers = useMemo(() => ({
-    dragend: e => {
-      const { lat, lng } = e.target.getLatLng()
-      onMovePin(lat, lng)
-    },
-  }), [onMovePin])
+  const approximate = hasFix && typeof location.accuracy === 'number' && location.accuracy > APPROXIMATE_ACCURACY_M
 
   return (
     <div>
       <StepHeading title={t('flow.confirm.heading')} hint={t('flow.confirm.hint')} />
 
-      {/* Map */}
+      {/* Map (read-only, pinned to the GPS fix) */}
       <div className="relative rounded-[28px] overflow-hidden ring-1 ring-black/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.06)] h-[280px] sm:h-[320px] bg-[#f5f5f7]">
-        <MapContainer
-          center={position || DEFAULT_CENTER}
-          zoom={position ? 17 : 5}
-          zoomControl={false}
-          attributionControl
-          className="h-full w-full cz-map"
-        >
-          <TileLayer
-            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-            subdomains="abcd"
-            maxZoom={20}
-          />
-          <FlyTo position={position} />
-          <ClickToMove onMove={onMovePin} />
-          {position && <Marker position={position} icon={pinIcon} draggable eventHandlers={eventHandlers} />}
-        </MapContainer>
+        <LocationMap lat={location.lat} lng={location.lng} accuracy={location.accuracy} />
 
         <button
           type="button"
@@ -91,27 +39,55 @@ export default function ConfirmStep({ form, location, onMovePin, onLocate, onHid
         </button>
 
         <AnimatePresence>
-          {position && (
+          {hasFix && typeof location.accuracy === 'number' && (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="absolute z-[500] bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-[9999px] bg-black/60 backdrop-blur-md text-white text-[12px] whitespace-nowrap pointer-events-none"
+              className="absolute z-[500] bottom-3 left-3 px-3 py-1.5 rounded-[9999px] bg-black/60 backdrop-blur-md text-white text-[12px] whitespace-nowrap pointer-events-none flex items-center gap-1.5"
             >
-              {t('flow.confirm.dragHint')}
+              <LuShieldCheck className="w-3.5 h-3.5" />
+              {t('flow.confirm.accuracy', { meters: Math.round(location.accuracy) })}
             </motion.div>
           )}
         </AnimatePresence>
 
-        {!position && (
-          <div className="absolute inset-0 z-[500] flex items-center justify-center pointer-events-none">
-            <div className="px-4 py-2 rounded-[9999px] bg-white/90 backdrop-blur text-[14px] text-[#1d1d1f] shadow flex items-center gap-2">
-              {location.status === 'locating' && <LuLoaderCircle className="w-4 h-4 animate-spin" />}
-              {location.status === 'denied' ? t('flow.confirm.locationDenied') : t('flow.confirm.locating')}
-            </div>
+        {!hasFix && (
+          <div className="absolute inset-0 z-[500] flex items-center justify-center p-6 bg-white/40 backdrop-blur-[2px]">
+            {location.status === 'denied' ? (
+              <div className="max-w-sm text-center rounded-[22px] bg-white/95 px-5 py-5 shadow-[0_8px_30px_rgba(0,0,0,0.12)]">
+                <LuMapPin className="w-7 h-7 mx-auto text-[#ff3b30]" />
+                <p className="mt-2 text-[15px] text-[#1d1d1f] leading-snug">{t('flow.confirm.locationDenied')}</p>
+                <Button variant="blue" icon={LuLocateFixed} className="mt-4 h-10 text-[14px]" onClick={onLocate}>
+                  {t('flow.confirm.retry')}
+                </Button>
+              </div>
+            ) : (
+              <div className="px-4 py-2 rounded-[9999px] bg-white/90 backdrop-blur text-[14px] text-[#1d1d1f] shadow flex items-center gap-2">
+                <LuLoaderCircle className="w-4 h-4 animate-spin" />
+                {t('flow.confirm.locating')}
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      <AnimatePresence>
+        {approximate && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={spring}
+            className="overflow-hidden"
+          >
+            <div className="mt-4 flex gap-3 rounded-[18px] bg-[#fff8eb] ring-1 ring-[#ff9f0a]/25 px-4 py-3">
+              <LuTriangleAlert className="w-5 h-5 text-[#ff9f0a] flex-shrink-0 mt-0.5" />
+              <p className="text-[14px] text-[#1d1d1f] leading-snug">{t('flow.confirm.approximate')}</p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Address */}
       <div className="mt-4 flex items-start gap-3 px-1">

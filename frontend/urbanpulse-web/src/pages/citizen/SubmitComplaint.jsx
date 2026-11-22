@@ -52,7 +52,7 @@ export default function SubmitComplaint() {
   const [step, setStep] = useState(0)
   const [direction, setDirection] = useState(1)
   const [form, setForm] = useState(initialForm)
-  const [location, setLocation] = useState({ lat: null, lng: null, address: '', place: '', status: 'idle', geocoding: false })
+  const [location, setLocation] = useState({ lat: null, lng: null, accuracy: null, address: '', place: '', status: 'idle', geocoding: false })
   const [duplicate, setDuplicate] = useState(null)
   const [voting, setVoting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -69,9 +69,11 @@ export default function SubmitComplaint() {
 
   const catLabel = key => (key ? t(`flow.cat.${key}`) : '')
 
-  // ---- Location (captured silently in the background) ----
-  const setPin = useCallback(async (lat, lng) => {
-    setLocation(l => ({ ...l, lat, lng, status: 'ready', geocoding: true }))
+  // ---- Location: device GPS only (captured silently in the background) ----
+  // There is deliberately no way to move the pin by hand, so a report is
+  // always tied to where the citizen actually is.
+  const setPin = useCallback(async (lat, lng, accuracy) => {
+    setLocation(l => ({ ...l, lat, lng, accuracy: Number.isFinite(accuracy) ? accuracy : null, status: 'ready', geocoding: true }))
     geocodeAbort.current?.abort()
     const controller = new AbortController()
     geocodeAbort.current = controller
@@ -90,9 +92,9 @@ export default function SubmitComplaint() {
     }
     setLocation(l => ({ ...l, status: l.lat != null ? 'ready' : 'locating' }))
     navigator.geolocation.getCurrentPosition(
-      pos => setPin(pos.coords.latitude, pos.coords.longitude),
+      pos => setPin(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
       () => setLocation(l => ({ ...l, status: l.lat != null ? 'ready' : 'denied' })),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
     )
   }, [setPin])
 
@@ -223,6 +225,8 @@ export default function SubmitComplaint() {
           latitude: location.lat,
           longitude: location.lng,
           address: location.address,
+          accuracy: Number.isFinite(location.accuracy) ? Math.round(location.accuracy) : undefined,
+          source: 'device_gps',
           privacyLevel: form.hideExact ? 'street' : 'exact',
         },
         imageValidation: hasPhoto
@@ -296,7 +300,6 @@ export default function SubmitComplaint() {
                     <ConfirmStep
                       form={form}
                       location={location}
-                      onMovePin={setPin}
                       onLocate={locate}
                       onHideExactChange={v => update({ hideExact: v })}
                       goToStep={goToStep}
