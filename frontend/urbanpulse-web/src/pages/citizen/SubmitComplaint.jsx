@@ -25,6 +25,8 @@ const initialForm = () => ({
   description: '',
   language: 'en',
   voiceLanguage: null,
+  translation: null,
+  translationFor: null,
   describeMode: 'voice',
   analysis: null,
   hideExact: true,
@@ -213,6 +215,9 @@ export default function SubmitComplaint() {
         description: form.description.trim(),
         category: form.category,
         language: form.language || detectLanguage(form.description),
+        // Only send a translation that matches the final text; otherwise
+        // the server translates it itself.
+        translation: form.translation && form.translationFor === form.description.trim() ? form.translation : undefined,
         imageUrl: hasPhoto ? form.photo.imageUrl : undefined,
         locationData: {
           latitude: location.lat,

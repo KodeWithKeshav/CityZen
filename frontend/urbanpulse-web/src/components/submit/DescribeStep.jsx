@@ -37,7 +37,8 @@ export default function DescribeStep({ form, update, onSwitchCategory }) {
       requestAnimationFrame(() => textareaRef.current?.focus())
     },
     onError: (code) => {
-      if (code === 'mic') toast.error(t('flow.describe.micDenied'))
+      if (code === 'no_speech') toast(t('flow.describe.noSpeech'), { icon: '🎙️' })
+      else if (code === 'mic') toast.error(t('flow.describe.micDenied'))
       else if (code === 'unsupported') toast.error(t('voice.notSupported'))
       else if (code === 'upload') toast.error(t('voice.uploadError'))
       else toast.error(t('voice.failed'))
@@ -75,6 +76,40 @@ export default function DescribeStep({ form, update, onSwitchCategory }) {
     return () => { clearTimeout(timer); controller.abort() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.description, form.category])
+
+  // Live English translation for non-English descriptions, so admins and
+  // the urgency scorer get English while the citizen keeps their own words.
+  const [translating, setTranslating] = useState(false)
+  useEffect(() => {
+    const text = form.description.trim()
+    if (form.language === 'en' || text.length < DESCRIPTION_MIN) {
+      if (form.translation) update({ translation: null, translationFor: null })
+      return
+    }
+    if (form.translationFor === text) return
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setTranslating(true)
+      try {
+        const res = await makeApiCall(apiClient.translate.text, {
+          method: 'POST',
+          signal: controller.signal,
+          body: JSON.stringify({ text, targetLang: 'en' }),
+        })
+        if (res.translatedText && res.translatedText.trim() !== text) {
+          update({ translation: res.translatedText.trim(), translationFor: text })
+        }
+      } catch {
+        // Optional: the server translates on submit if this is missing.
+      } finally {
+        if (!controller.signal.aborted) setTranslating(false)
+      }
+    }, 900)
+    return () => { clearTimeout(timer); controller.abort() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.description, form.language])
+
+  const translationFresh = !!form.translation && form.translationFor === form.description.trim()
 
   const onEdit = (value) => {
     update({ description: value, language: form.voiceLanguage && value.trim() ? form.voiceLanguage : detectLanguage(value) })
@@ -169,6 +204,31 @@ export default function DescribeStep({ form, update, onSwitchCategory }) {
                 </span>
               </div>
             </div>
+
+            {/* English translation preview */}
+            <AnimatePresence initial={false}>
+              {form.language !== 'en' && form.description.trim().length >= DESCRIPTION_MIN && (translationFresh || translating) && (
+                <motion.div
+                  key="translation"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={spring}
+                  className="overflow-hidden"
+                >
+                  <div className="mt-3 rounded-[20px] bg-[#f5f5f7] px-4 py-3">
+                    <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.04em] text-[#86868b]">
+                      <LuLanguages className="w-3.5 h-3.5" />
+                      {t('flow.describe.inEnglish')}
+                      {translating && <LuLoaderCircle className="w-3.5 h-3.5 animate-spin" />}
+                    </p>
+                    <p className={`mt-1 text-[15px] leading-snug transition-opacity duration-300 ${translationFresh && !translating ? 'text-[#1d1d1f]' : 'text-[#aeaeb2]'}`}>
+                      {form.translation || t('flow.describe.translating')}
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Inline AI feedback */}
             <div className="mt-3 min-h-[36px] flex flex-wrap items-center gap-2">

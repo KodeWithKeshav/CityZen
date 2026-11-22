@@ -29,6 +29,37 @@ const WHISPER_LANGUAGE_NAMES = {
   kannada: 'kn',
 };
 
+// Whisper is known to "hear" these stock phrases in silent or unclear audio
+// (they are over-represented in its training subtitles). A transcript made
+// only of one of them is treated as "no speech", not as the citizen's words.
+const HALLUCINATION_PHRASES = new Set([
+  'thank you', 'thank you very much', 'thanks', 'thanks for watching', 'thank you for watching',
+  'please subscribe', 'you', 'bye', 'bye bye', 'okay', 'ok', 'so', 'hmm', 'uh', 'um',
+  'subtitles by the amara.org community', 'music',
+]);
+
+function normalizePhrase(text) {
+  return String(text || '').toLowerCase().replace(/[^\p{L}\p{N}\s.]/gu, ' ').replace(/[.]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * True when Whisper's output is almost certainly not real speech: either a
+ * known filler phrase, or every segment flagged as probably silent.
+ */
+function looksLikeSilenceHallucination(transcript, segments) {
+  if (HALLUCINATION_PHRASES.has(normalizePhrase(transcript))) return true;
+  if (Array.isArray(segments) && segments.length > 0) {
+    return segments.every(seg => typeof seg.no_speech_prob === 'number' && seg.no_speech_prob > 0.6);
+  }
+  return false;
+}
+
+function noSpeechError(detail) {
+  const err = new Error(`No speech detected (${detail})`);
+  err.code = 'NO_SPEECH';
+  return err;
+}
+
 /**
  * @param {object} params
  * @param {string} params.audioPath - path to uploaded audio file
@@ -68,10 +99,10 @@ async function transcribe({ audioPath, language = 'en' } = {}) {
   const groqLang = GROQ_LANGUAGE_MAP[language];
   if (groqLang) {
     formData.append('language', groqLang);
-  } else if (autoDetect) {
-    // No language hint: Whisper detects it and reports it in verbose_json.
-    formData.append('response_format', 'verbose_json');
   }
+  // verbose_json gives the detected language (for 'auto') and per-segment
+  // no_speech_prob, used below to catch Whisper's silence hallucinations.
+  formData.append('response_format', 'verbose_json');
 
   try {
     const response = await axios.post(
@@ -90,7 +121,10 @@ async function transcribe({ audioPath, language = 'en' } = {}) {
 
     const transcript = response.data?.text || '';
     if (!transcript || !transcript.trim()) {
-      throw new Error('Groq Whisper returned an empty transcript. Please speak louder or closer to the microphone.');
+      throw noSpeechError('Groq Whisper returned an empty transcript');
+    }
+    if (looksLikeSilenceHallucination(transcript, response.data?.segments)) {
+      throw noSpeechError(`Whisper returned a likely silence hallucination: "${transcript.trim()}"`);
     }
 
     let languageUsed = language;
@@ -105,6 +139,7 @@ async function transcribe({ audioPath, language = 'en' } = {}) {
       provider: 'groq',
     };
   } catch (error) {
+    if (error.code === 'NO_SPEECH') throw error;
     if (error.response) {
       const errMsg = error.response.data?.error?.message || error.response.statusText;
       throw new Error(`Groq Whisper error (${error.response.status}): ${errMsg}`);
@@ -116,4 +151,5 @@ async function transcribe({ audioPath, language = 'en' } = {}) {
 module.exports = {
   transcribe,
   GROQ_LANGUAGE_MAP,
+  looksLikeSilenceHallucination,
 };

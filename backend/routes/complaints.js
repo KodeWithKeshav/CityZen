@@ -10,9 +10,31 @@ const potholeGeometryService = require('../services/potholeGeometryService');
 const { castUpvote, toggleUpvote } = require('../services/voteService');
 const { findNearbyDuplicateComplaint } = require('../services/duplicateComplaintService');
 const { stripAdminOnlyFields, stripAdminOnlyFieldsFromList } = require('../utils/sanitizeComplaint');
+const TranslationService = require('../services/TranslationService');
 
 // Initialize services
 const locationPriorityService = new LocationPriorityService();
+
+/**
+ * Best-effort translation of a complaint description to English, capped at
+ * 6 s. Returns null on failure/timeout or when the text is already English.
+ */
+async function translateToEnglish(text) {
+  if (!text) return null;
+  let timer;
+  try {
+    const translated = await Promise.race([
+      TranslationService.translateText(text, 'en'),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 6000); }),
+    ]);
+    return typeof translated === 'string' && translated.trim() && translated.trim() !== text ? translated.trim() : null;
+  } catch (error) {
+    console.warn('Complaint translation failed (continuing without it):', error.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Run sentiment/emotion analysis and authenticity/correctness checks on a
@@ -438,12 +460,20 @@ router.post('/submit', async (req, res) => {
     // Analyze the description: sentiment/emotion + authenticity/correctness
     // (does the text actually describe the declared/detected issue, and does
     // it read like a genuine report rather than spam/gibberish?)
+    // English translation for non-English reports: the emotion/urgency
+    // scorer reads it alongside the original text. Clients may send one
+    // (the web flow does); otherwise translate here. Never blocks submission.
+    let englishTranslation = typeof translation === 'string' && translation.trim() ? translation.trim() : null;
+    if (!englishTranslation && normalizedLanguage !== 'en') {
+      englishTranslation = await translateToEnglish(description.trim());
+    }
+
     const textAnalysis = await analyzeComplaintText({
       title: title.trim(),
       description: description.trim(),
       category: normalizedCategory,
       imagePrimaryClass: imageValidation?.primaryClass || null,
-      translation,
+      translation: englishTranslation,
       language: normalizedLanguage,
     });
     console.log('🔎 Text analysis result:', {

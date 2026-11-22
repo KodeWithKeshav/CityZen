@@ -69,7 +69,7 @@ export default function useVoiceRecorder({ onTranscript, onError }) {
       if (response.ok && result.success && result.transcript) {
         callbacksRef.current.onTranscript?.(result.transcript, result.language || null)
       } else {
-        callbacksRef.current.onError?.(result.message || 'failed')
+        callbacksRef.current.onError?.(result.code === 'NO_SPEECH' ? 'no_speech' : 'failed')
       }
     } catch {
       if (mountedRef.current) callbacksRef.current.onError?.('upload')

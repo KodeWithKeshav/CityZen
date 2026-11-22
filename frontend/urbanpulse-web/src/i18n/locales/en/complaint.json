@@ -132,7 +132,10 @@
       "blocked": "This doesn't read like a civic complaint. Please describe the issue.",
       "suggest": "Sounds like {{category}}.",
       "switch": "Switch",
-      "micDenied": "Microphone access was blocked. You can type instead."
+      "micDenied": "Microphone access was blocked. You can type instead.",
+      "noSpeech": "We couldn't hear anything. Try again a little closer to the mic.",
+      "inEnglish": "In English",
+      "translating": "Translating…"
     },
     "confirm": {
       "heading": "Confirm and send",

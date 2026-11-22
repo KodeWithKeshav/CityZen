@@ -84,6 +84,13 @@ router.post('/audio', handleAudioUpload, async (req, res) => {
     });
   } catch (error) {
     console.error('Transcription error:', error.message);
+    if (error.code === 'NO_SPEECH') {
+      return res.status(422).json({
+        success: false,
+        code: 'NO_SPEECH',
+        message: "We couldn't hear anything. Please try again, a little closer to the microphone.",
+      });
+    }
     return res.status(502).json({
       success: false,
       message: 'Speech recognition failed. Please try again or type your complaint.',

@@ -153,7 +153,9 @@ async function transcribe({ audioPath, language } = {}) {
     }
 
     if (!transcript || !transcript.trim()) {
-      throw new Error('Sarvam API returned an empty transcript');
+      const err = new Error('No speech detected (Sarvam API returned an empty transcript)');
+      err.code = 'NO_SPEECH';
+      throw err;
     }
 
     let languageUsed = resolvedLanguage;

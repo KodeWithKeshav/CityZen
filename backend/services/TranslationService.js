@@ -38,7 +38,7 @@ const SARVAM_LANGUAGE_MAP = {
 };
 
 const GROQ_API_BASE = (process.env.GROQ_API_BASE || 'https://api.groq.com/openai/v1').replace(/\/+$/, '');
-const GROQ_PRIMARY_MODEL = process.env.GROQ_TRANSLATE_MODEL || 'llama-3.1-8b-instant';
+const GROQ_PRIMARY_MODEL = process.env.GROQ_TRANSLATE_MODEL || 'openai/gpt-oss-20b';
 const GROQ_FALLBACK_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const REQUEST_TIMEOUT_MS = 10000;
 const CHUNK_SIZE = 20;
