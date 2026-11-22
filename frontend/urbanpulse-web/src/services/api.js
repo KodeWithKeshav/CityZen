@@ -38,6 +38,7 @@ export const apiClient = {
     submit: `${API_BASE_URL}/api/complaints/submit`,
     analyzeText: `${API_BASE_URL}/api/complaints/analyze-text`,
     checkDuplicate: `${API_BASE_URL}/api/complaints/check-duplicate`,
+    integrityCheck: `${API_BASE_URL}/api/complaints/integrity-check`,
     support: `${API_BASE_URL}/api/complaints/support`,
     personalReports: `${API_BASE_URL}/api/complaints/personal-reports`,
     byId: (id) => `${API_BASE_URL}/api/complaint-details/${id}`,
@@ -147,7 +148,11 @@ export const makeApiCall = async (url, options = {}) => {
 
     if (!response.ok) {
       const message = payload?.message || payload?.error || `HTTP ${response.status}`;
-      throw new Error(message);
+      const error = new Error(message);
+      // Callers that need details (e.g. error codes) can read these.
+      error.status = response.status;
+      error.payload = payload;
+      throw error;
     }
 
     return payload;

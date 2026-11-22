@@ -182,6 +182,24 @@
       "low": "Low",
       "minimal": "Minimal"
     },
+    "integrity": {
+      "title": "We couldn't verify this report",
+      "subtitle": "To keep reports genuine, please fix the following and try again.",
+      "retry": "Check again",
+      "reload": "Reload page",
+      "vpn": {
+        "title": "Turn off your VPN",
+        "body": "Reports must come from your real connection. Switch off any VPN, proxy or private relay, then check again."
+      },
+      "timezone": {
+        "title": "Your time zone doesn't match your location",
+        "body": "Set your device's date and time to update automatically, and turn off any location-changing tools."
+      },
+      "tampered": {
+        "title": "Location is being changed",
+        "body": "A browser extension or tool seems to be altering your location. Turn it off, reload the page and try again."
+      }
+    },
     "titleNear": "{{category}} near {{place}}",
     "submitFailed": "Couldn't send your report. Please try again."
   }

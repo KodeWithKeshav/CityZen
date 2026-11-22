@@ -10,9 +10,10 @@ import DescribeStep from '../../components/submit/DescribeStep'
 import ConfirmStep from '../../components/submit/ConfirmStep'
 import DuplicateSheet from '../../components/submit/DuplicateSheet'
 import SuccessView from '../../components/submit/SuccessView'
+import IntegrityBlock from '../../components/submit/IntegrityBlock'
 import { Button, StepProgress } from '../../components/submit/ui'
 import { DESCRIPTION_MIN } from '../../components/submit/constants'
-import { detectLanguage, reverseGeocode } from '../../components/submit/helpers'
+import { detectLanguage, reverseGeocode, detectLocationTampering, browserTimezone } from '../../components/submit/helpers'
 import '../../components/submit/submitFlow.css'
 
 const emptyPhoto = { previewUrl: null, imageUrl: null, detections: [], primaryClass: null, confidence: null }
@@ -58,6 +59,9 @@ export default function SubmitComplaint() {
   const [submitting, setSubmitting] = useState(false)
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState(null)
+  // Report integrity: VPN / timezone mismatch / tampered location API.
+  const [integrity, setIntegrity] = useState({ status: 'idle', reasons: [] })
+  const lastPositionRef = useRef(null)
 
   const geocodeAbort = useRef(null)
   const checkedKey = useRef(null)
@@ -92,7 +96,7 @@ export default function SubmitComplaint() {
     }
     setLocation(l => ({ ...l, status: l.lat != null ? 'ready' : 'locating' }))
     navigator.geolocation.getCurrentPosition(
-      pos => setPin(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+      pos => { lastPositionRef.current = pos; setPin(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy) },
       () => setLocation(l => ({ ...l, status: l.lat != null ? 'ready' : 'denied' })),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
     )
@@ -107,6 +111,39 @@ export default function SubmitComplaint() {
   const previewRef = useRef(null)
   previewRef.current = form.photo.previewUrl
   useEffect(() => () => { if (previewRef.current) URL.revokeObjectURL(previewRef.current) }, [])
+
+  // ---- Report integrity check (runs when the flow opens and again once
+  // GPS is known). The backend enforces the same checks on submit. ----
+  const runIntegrityCheck = useCallback(async (isRetry = false) => {
+    if (isRetry) setIntegrity(s => ({ ...s, checking: true }))
+    try {
+      const res = await makeApiCall(apiClient.complaints.integrityCheck, {
+        method: 'POST',
+        timeoutMs: 8000,
+        body: JSON.stringify({
+          latitude: location.lat ?? undefined,
+          longitude: location.lng ?? undefined,
+          timezone: browserTimezone(),
+          tampered: detectLocationTampering(lastPositionRef.current),
+        }),
+      })
+      setIntegrity(res.blocked ? { status: 'blocked', reasons: res.reasons || [] } : { status: 'ok', reasons: [] })
+      if (isRetry && !res.blocked) scrollTop()
+    } catch {
+      // Network problem: don't block here; /submit re-checks server-side.
+      setIntegrity(s => (s.status === 'blocked' ? { ...s, checking: false } : { status: 'ok', reasons: [] }))
+    }
+  }, [location.lat, location.lng])
+
+  // On open (VPN + tampering), then again when the first GPS fix arrives
+  // (adds the timezone check).
+  const integrityRanForFix = useRef(false)
+  useEffect(() => { runIntegrityCheck() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (location.lat == null || integrityRanForFix.current) return
+    integrityRanForFix.current = true
+    runIntegrityCheck()
+  }, [location.lat, runIntegrityCheck])
 
   // ---- Early duplicate check (same category within 40 m) ----
   const checkDuplicate = useCallback(async () => {
@@ -229,6 +266,10 @@ export default function SubmitComplaint() {
           source: 'device_gps',
           privacyLevel: form.hideExact ? 'street' : 'exact',
         },
+        clientIntegrity: {
+          timezone: browserTimezone(),
+          tampered: detectLocationTampering(lastPositionRef.current),
+        },
         imageValidation: hasPhoto
           ? { allowUpload: true, confidence: form.photo.confidence, categoryMatch: true, primaryClass: form.category }
           : undefined,
@@ -244,6 +285,11 @@ export default function SubmitComplaint() {
         : { kind: 'new', priorityLevel: res.priorityAnalysis?.priorityLevel, priorityScore: res.complaint?.priorityScore })
       scrollTop()
     } catch (err) {
+      if (err?.payload?.code === 'INTEGRITY_BLOCKED') {
+        setIntegrity({ status: 'blocked', reasons: err.payload.reasons || [] })
+        scrollTop()
+        return
+      }
       toast.error(err?.message || t('flow.submitFailed'))
     } finally {
       setSubmitting(false)
@@ -266,7 +312,9 @@ export default function SubmitComplaint() {
     <MotionConfig reducedMotion="user">
       <div className="cz-flow cz-flow-bg min-h-full flex flex-col">
         <div ref={topRef} className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-16">
-          {result ? (
+          {integrity.status === 'blocked' && !result ? (
+            <IntegrityBlock reasons={integrity.reasons} checking={integrity.checking} onRetry={() => runIntegrityCheck(true)} />
+          ) : result ? (
             <SuccessView result={result} onTrack={() => navigate('/citizen/reports')} onAnother={reportAnother} />
           ) : (
             <>
@@ -312,7 +360,7 @@ export default function SubmitComplaint() {
         </div>
 
         {/* Frosted action bar */}
-        {!result && (
+        {!result && integrity.status !== 'blocked' && (
           <div className="sticky bottom-0 z-[600] border-t border-black/[0.06] bg-white/75 backdrop-blur-xl backdrop-saturate-150">
             <div className="max-w-2xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
               <AnimatePresence initial={false}>

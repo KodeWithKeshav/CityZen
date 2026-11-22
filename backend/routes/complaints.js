@@ -11,6 +11,7 @@ const { castUpvote, toggleUpvote } = require('../services/voteService');
 const { findNearbyDuplicateComplaint } = require('../services/duplicateComplaintService');
 const { stripAdminOnlyFields, stripAdminOnlyFieldsFromList } = require('../utils/sanitizeComplaint');
 const TranslationService = require('../services/TranslationService');
+const ReportIntegrityService = require('../services/ReportIntegrityService');
 
 // Initialize services
 const locationPriorityService = new LocationPriorityService();
@@ -89,6 +90,27 @@ router.post('/analyze-text', async (req, res) => {
       error: 'Failed to analyze complaint text',
       details: error.message
     });
+  }
+});
+
+/**
+ * POST /api/complaints/integrity-check
+ * Early check run by the submit flow when it opens (and again once GPS is
+ * known): VPN/proxy, device timezone vs GPS timezone, and browser-reported
+ * location tampering. /submit enforces the same checks server-side.
+ * Body: { latitude?, longitude?, timezone?, tampered?: string[] }
+ */
+router.post('/integrity-check', async (req, res) => {
+  try {
+    const { latitude, longitude, timezone, tampered } = req.body || {};
+    const result = await ReportIntegrityService.evaluate({
+      req, latitude, longitude, browserTimezone: timezone, tampered,
+    });
+    res.json({ success: true, blocked: result.blocked, reasons: result.reasons });
+  } catch (error) {
+    console.error('❌ Integrity check error:', error);
+    // Fail open here; /submit re-checks.
+    res.json({ success: true, blocked: false, reasons: [] });
   }
 });
 
@@ -270,8 +292,32 @@ router.post('/submit', async (req, res) => {
       imageValidation,
       locationData,
       language = 'en',
-      translation
+      translation,
+      clientIntegrity
     } = req.body || {};
+
+    // Block VPN/proxy submissions, timezone/GPS mismatches and tampered
+    // location APIs before doing any work (same checks as /integrity-check).
+    const integrity = await ReportIntegrityService.evaluate({
+      req,
+      latitude: locationData?.latitude,
+      longitude: locationData?.longitude,
+      browserTimezone: clientIntegrity?.timezone,
+      tampered: clientIntegrity?.tampered,
+    });
+    if (integrity.blocked) {
+      const messages = {
+        VPN_DETECTED: 'Please turn off your VPN or proxy and try again.',
+        TIMEZONE_MISMATCH: "Your device's time zone doesn't match your location.",
+        LOCATION_TAMPERED: 'A browser extension appears to be changing your location.',
+      };
+      return res.status(403).json({
+        success: false,
+        code: 'INTEGRITY_BLOCKED',
+        reasons: integrity.reasons,
+        message: messages[integrity.reasons[0]] || 'This report could not be verified.',
+      });
+    }
 
     // Input validation
     if (

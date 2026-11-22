@@ -21,6 +21,7 @@
   "license": "MIT",
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
+    "@photostructure/tz-lookup": "^11.8.0",
     "@supabase/supabase-js": "^2.57.2",
     "axios": "^1.11.0",
     "bcryptjs": "^2.4.3",

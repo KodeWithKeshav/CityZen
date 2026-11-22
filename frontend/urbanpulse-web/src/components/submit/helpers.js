@@ -59,3 +59,53 @@ export async function reverseGeocode(lat, lng, signal) {
 }
 
 export const formatSeconds = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+// ---- Report integrity (location tampering) ----
+const isNative = fn => {
+  try {
+    return typeof fn === 'function' && /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(fn))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Detects common location-spoofing techniques used by browser extensions.
+ * Returns a list of signal codes (empty when nothing suspicious is found).
+ * Pass the last GeolocationPosition received, if any.
+ */
+export function detectLocationTampering(position) {
+  const signals = []
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return signals
+
+  // 1. Function.prototype.toString itself patched to hide overrides.
+  if (!isNative(Function.prototype.toString)) signals.push('tostring_patched')
+
+  // 2. getCurrentPosition / watchPosition replaced on the object or prototype.
+  const proto = typeof Geolocation !== 'undefined' ? Geolocation.prototype : null
+  const geo = navigator.geolocation
+  for (const name of ['getCurrentPosition', 'watchPosition']) {
+    const fn = geo[name]
+    const ownOverride = Object.prototype.hasOwnProperty.call(geo, name)
+    if (!isNative(fn) || ownOverride || (proto && fn !== proto[name])) {
+      signals.push('geolocation_overridden')
+      break
+    }
+  }
+
+  // 3. A position object that isn't a real browser GeolocationPosition.
+  if (position && typeof GeolocationPosition !== 'undefined' && typeof GeolocationCoordinates !== 'undefined') {
+    if (!(position instanceof GeolocationPosition) || !(position.coords instanceof GeolocationCoordinates)) {
+      signals.push('position_not_native')
+    }
+  }
+  return [...new Set(signals)]
+}
+
+export const browserTimezone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null
+  } catch {
+    return null
+  }
+}
