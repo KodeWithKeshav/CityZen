@@ -37,6 +37,8 @@ export const apiClient = {
     all: `${API_BASE_URL}/api/complaints/all`,
     submit: `${API_BASE_URL}/api/complaints/submit`,
     analyzeText: `${API_BASE_URL}/api/complaints/analyze-text`,
+    checkDuplicate: `${API_BASE_URL}/api/complaints/check-duplicate`,
+    support: `${API_BASE_URL}/api/complaints/support`,
     personalReports: `${API_BASE_URL}/api/complaints/personal-reports`,
     byId: (id) => `${API_BASE_URL}/api/complaint-details/${id}`,
     progress: (id) => `${API_BASE_URL}/api/complaint-details/${id}/progress`,

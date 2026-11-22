@@ -81,8 +81,11 @@ async function transcribe({ audioPath, language } = {}) {
     throw new Error(`Audio file not found at path: ${audioPath}`);
   }
 
-  const resolvedLanguage = SARVAM_LANGUAGE_MAP[language] ? language : 'en';
-  const sarvamLanguage = SARVAM_LANGUAGE_MAP[resolvedLanguage];
+  // 'auto' asks Sarvam to detect the spoken language itself
+  // (language_code=unknown); the detected code comes back in the response.
+  const autoDetect = language === 'auto';
+  const resolvedLanguage = autoDetect ? 'auto' : (SARVAM_LANGUAGE_MAP[language] ? language : 'en');
+  const sarvamLanguage = autoDetect ? 'unknown' : SARVAM_LANGUAGE_MAP[resolvedLanguage];
 
   const fileHeader = readFileHeader(audioPath, 12);
   const { isWAV, isM4A, isMP3 } = detectFormat(fileHeader);
@@ -153,7 +156,17 @@ async function transcribe({ audioPath, language } = {}) {
       throw new Error('Sarvam API returned an empty transcript');
     }
 
-    return { transcript: transcript.trim(), languageUsed: resolvedLanguage, provider: 'sarvam' };
+    let languageUsed = resolvedLanguage;
+    if (autoDetect) {
+      // Sarvam returns a BCP-47 code such as "hi-IN"; map it back to the
+      // app's short code, falling back to English for unsupported languages.
+      const detected = data && typeof data === 'object' && typeof data.language_code === 'string'
+        ? data.language_code.split('-')[0].toLowerCase()
+        : null;
+      languageUsed = detected && SARVAM_LANGUAGE_MAP[detected] ? detected : 'en';
+    }
+
+    return { transcript: transcript.trim(), languageUsed, provider: 'sarvam' };
   } finally {
     if (convertedPath && fs.existsSync(convertedPath)) {
       try {

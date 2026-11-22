@@ -71,6 +71,78 @@ router.post('/analyze-text', async (req, res) => {
 });
 
 /**
+ * POST /api/complaints/check-duplicate
+ * Read-only pre-check used by the submit flow as soon as the category and
+ * location are known, so a citizen can add their vote to an existing nearby
+ * report before writing anything. Uses the same 40 m / same-category rule as
+ * /submit; nothing is written here.
+ * Body: { category, latitude, longitude }
+ */
+router.post('/check-duplicate', async (req, res) => {
+  try {
+    const { category, latitude, longitude } = req.body || {};
+    const normalizedCategory = typeof category === 'string' ? category.trim().toLowerCase() : '';
+    if (!normalizedCategory) {
+      return res.status(400).json({ success: false, message: 'category is required' });
+    }
+
+    const duplicate = await findNearbyDuplicateComplaint({
+      supabase,
+      category: normalizedCategory,
+      latitude,
+      longitude,
+    });
+
+    if (!duplicate) {
+      return res.json({ success: true, duplicate: false });
+    }
+
+    return res.json({
+      success: true,
+      duplicate: true,
+      distanceMeters: Math.round(duplicate._distanceMeters),
+      complaint: {
+        id: duplicate.id,
+        title: duplicate.title,
+        category: duplicate.category,
+        status: duplicate.status,
+        imageUrl: Array.isArray(duplicate.image_urls) && duplicate.image_urls.length ? duplicate.image_urls[0] : null,
+        voteCount: duplicate.vote_count ?? 0,
+        submittedAt: duplicate.created_at,
+      },
+    });
+  } catch (error) {
+    console.error('❌ Duplicate pre-check error:', error);
+    res.status(500).json({ success: false, message: 'Duplicate check failed' });
+  }
+});
+
+/**
+ * POST /api/complaints/support
+ * Adds the signed-in citizen's upvote to an existing complaint. Unlike
+ * /vote (a toggle), this is idempotent: supporting twice never removes the
+ * vote. Used when the citizen chooses "add my vote" on a nearby duplicate.
+ * Body: { complaintId }
+ */
+router.post('/support', async (req, res) => {
+  try {
+    if (!req.user || !req.user.id) {
+      return res.status(401).json({ success: false, message: 'Authentication required to support a complaint' });
+    }
+    const { complaintId } = req.body || {};
+    if (!complaintId || typeof complaintId !== 'string') {
+      return res.status(400).json({ success: false, message: 'complaintId is required' });
+    }
+
+    const { voteCount, alreadyVoted } = await castUpvote(supabase, complaintId, { userId: req.user.id });
+    return res.json({ success: true, voteCount, alreadyVoted });
+  } catch (error) {
+    console.error('❌ Support vote error:', error);
+    res.status(500).json({ success: false, message: 'Could not add your vote' });
+  }
+});
+
+/**
  * Submit a new complaint with automatic location processing
  * POST /api/complaints/submit
  */

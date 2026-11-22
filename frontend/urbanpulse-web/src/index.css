@@ -23,8 +23,9 @@ body {
 	min-height: 100dvh;
 }
 
-/* Remove ALL border-radius from everything */
-*, *::before, *::after {
+/* Remove ALL border-radius from everything (except the redesigned
+   complaint submission flow, which uses its own rounded design language) */
+*:not(.cz-flow *), *:not(.cz-flow *)::before, *:not(.cz-flow *)::after {
 	border-radius: 0px !important;
 }
 

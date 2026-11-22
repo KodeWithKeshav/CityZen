@@ -255,7 +255,7 @@ describe('Responsive Layouts & Pages', () => {
     cleanup()
 
     render(<MemoryRouter><SubmitComplaint /></MemoryRouter>)
-    expect(screen.getByText(/File Incident Dispatch/i)).toBeInTheDocument()
+    expect(screen.getByText(/Report an issue/i)).toBeInTheDocument()
     cleanup()
 
     render(<MemoryRouter><PersonalReports /></MemoryRouter>)

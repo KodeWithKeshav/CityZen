@@ -19,6 +19,16 @@ const GROQ_LANGUAGE_MAP = {
   kn: 'kn',
 };
 
+// Whisper's verbose_json reports the detected language by name.
+const WHISPER_LANGUAGE_NAMES = {
+  english: 'en',
+  hindi: 'hi',
+  tamil: 'ta',
+  telugu: 'te',
+  malayalam: 'ml',
+  kannada: 'kn',
+};
+
 /**
  * @param {object} params
  * @param {string} params.audioPath - path to uploaded audio file
@@ -54,9 +64,13 @@ async function transcribe({ audioPath, language = 'en' } = {}) {
   });
   formData.append('model', 'whisper-large-v3-turbo');
 
+  const autoDetect = language === 'auto';
   const groqLang = GROQ_LANGUAGE_MAP[language];
   if (groqLang) {
     formData.append('language', groqLang);
+  } else if (autoDetect) {
+    // No language hint: Whisper detects it and reports it in verbose_json.
+    formData.append('response_format', 'verbose_json');
   }
 
   try {
@@ -79,9 +93,15 @@ async function transcribe({ audioPath, language = 'en' } = {}) {
       throw new Error('Groq Whisper returned an empty transcript. Please speak louder or closer to the microphone.');
     }
 
+    let languageUsed = language;
+    if (autoDetect) {
+      const detectedName = typeof response.data?.language === 'string' ? response.data.language.toLowerCase() : '';
+      languageUsed = WHISPER_LANGUAGE_NAMES[detectedName] || GROQ_LANGUAGE_MAP[detectedName] || 'en';
+    }
+
     return {
       transcript: transcript.trim(),
-      languageUsed: language,
+      languageUsed,
       provider: 'groq',
     };
   } catch (error) {

@@ -29,7 +29,8 @@ async function transcribe({ audioPath, language, provider } = {}) {
   if (!audioPath || typeof audioPath !== 'string') {
     throw new Error('Audio file path is required');
   }
-  const safeLanguage = SUPPORTED_LANGUAGES.includes(language) ? language : 'en';
+  // 'auto' lets the provider detect the spoken language itself.
+  const safeLanguage = language === 'auto' || SUPPORTED_LANGUAGES.includes(language) ? language : 'en';
 
   // Sarvam is the default primary provider, followed by Groq as fallback
   const chosenProvider = provider || process.env.STT_PROVIDER || 'sarvam';

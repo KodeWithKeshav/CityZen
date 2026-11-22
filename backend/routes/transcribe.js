@@ -58,6 +58,8 @@ const handleAudioUpload = (req, res, next) => {
  * Transcribes an uploaded audio clip in the requested language and returns
  * the transcript as spoken (no translation step — the rest of the app
  * renders/stores content in the citizen's chosen language directly).
+ * Send language=auto to let the provider detect the spoken language; the
+ * detected code is returned in `language`.
  */
 router.post('/audio', handleAudioUpload, async (req, res) => {
   if (!req.file) {
