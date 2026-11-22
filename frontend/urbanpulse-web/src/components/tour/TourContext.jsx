@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import { LuX, LuArrowLeft, LuArrowRight, LuVolume2, LuVolumeX, LuSparkles, LuCheck } from 'react-icons/lu'
+import { LuX, LuArrowLeft, LuArrowRight, LuVolume2, LuVolumeX, LuCompass, LuCheck } from 'react-icons/lu'
 import { TOURS } from './tours'
 import { speak, stopSpeaking, useSpeechState } from '../chat/speech'
 
@@ -211,7 +211,7 @@ function TourOverlay({ tourId, index, onIndex, onEnd }) {
             role="status"
           >
             <span className="w-8 h-8 rounded-[10px] bg-white/15 flex items-center justify-center flex-shrink-0">
-              <LuSparkles className="w-4 h-4" />
+              <LuCompass className="w-4 h-4" />
             </span>
             <p className="text-[14px] leading-snug flex-1 min-w-0">{waitHint || title}</p>
             <button type="button" onClick={() => go(index + 1)} className="text-[13px] text-white/70 hover:text-white px-2">
@@ -236,7 +236,7 @@ function TourOverlay({ tourId, index, onIndex, onEnd }) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[12px] font-semibold text-[#0066cc] flex items-center gap-1.5">
-                <LuSparkles className="w-3.5 h-3.5" />
+                <LuCompass className="w-3.5 h-3.5" />
                 {t('assistant.tour.stepOf', { current: index + 1, total: steps.length })}
               </span>
               <div className="flex items-center gap-1">

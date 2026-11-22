@@ -91,7 +91,7 @@ export default function FloatingChat() {
           transition={{ type: 'spring', stiffness: 400, damping: 22 }}
           aria-label={t('assistant.title')}
           className="fixed z-50 bottom-4 right-4 sm:bottom-5 sm:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center
-            bg-gradient-to-br from-[#2997ff] via-[#0071e3] to-[#7d5cff] shadow-[0_10px_30px_rgba(0,113,227,0.45)]"
+            bg-[#1d1d1f] hover:bg-black shadow-[0_10px_30px_rgba(0,0,0,0.28)]"
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.span

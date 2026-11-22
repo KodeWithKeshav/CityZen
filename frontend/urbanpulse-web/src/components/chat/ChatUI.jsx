@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import {
-  LuSparkles, LuArrowUp, LuMic, LuSquare, LuLoaderCircle, LuVolume2, LuPlay, LuArrowUpRight, LuMapPinned, LuCamera,
+  LuCompass, LuArrowUp, LuMic, LuSquare, LuLoaderCircle, LuVolume2, LuPlay, LuArrowUpRight, LuMapPinned, LuCamera,
 } from 'react-icons/lu'
 import ChatMarkdown from './ChatMarkdown'
 import { speak, stopSpeaking, useSpeechState } from './speech'
@@ -15,10 +15,10 @@ const spring = { type: 'spring', stiffness: 420, damping: 34 }
 export function AssistantAvatar({ size = 28 }) {
   return (
     <span
-      className="flex-shrink-0 rounded-[9999px] bg-gradient-to-br from-[#2997ff] via-[#0071e3] to-[#7d5cff] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(0,113,227,0.35)]"
+      className="flex-shrink-0 rounded-[9999px] bg-white ring-1 ring-black/[0.08] shadow-[0_1px_4px_rgba(0,0,0,0.08)] flex items-center justify-center overflow-hidden"
       style={{ width: size, height: size }}
     >
-      <LuSparkles style={{ width: size * 0.5, height: size * 0.5 }} />
+      <img src="/cityzen-mark.png" alt="CityZen" draggable={false} style={{ width: size * 0.66, height: size * 0.66 }} className="object-contain select-none" />
     </span>
   )
 }
@@ -28,7 +28,7 @@ const TOUR_ICONS = { report_issue: LuCamera, nearby_issues: LuMapPinned }
 function ActionCard({ action, onAction, t }) {
   if (!action) return null
   if (action.type === 'tour') {
-    const Icon = TOUR_ICONS[action.tour] || LuSparkles
+    const Icon = TOUR_ICONS[action.tour] || LuCompass
     return (
       <motion.div
         initial={{ opacity: 0, y: 6 }}
