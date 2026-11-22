@@ -207,7 +207,7 @@ export default function ComplaintMap() {
               </p>
             </div>
 
-            <div className="flex w-full sm:w-auto border border-neutral-300">
+            <div className="flex w-full sm:w-auto border border-neutral-300" data-tour="map-modes">
               <button
                 onClick={() => { setViewMode('heatmap'); setSelectedZonePoints(null); }}
                 className={`flex-1 sm:flex-initial px-3 sm:px-4 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors ${viewMode === 'heatmap'
@@ -260,7 +260,7 @@ export default function ComplaintMap() {
           )}
 
           {/* Filters & Status Legend */}
-          <div className="flex items-center justify-between flex-wrap gap-3 font-mono text-xs pt-1">
+          <div className="flex items-center justify-between flex-wrap gap-3 font-mono text-xs pt-1" data-tour="map-filters">
             <div className="flex gap-1.5 flex-wrap items-center">
               <span className="text-[10px] text-neutral-400 uppercase font-mono mr-1">{t('citizen:complaintMap.statusLabel')}</span>
               {['all', 'pending', 'in_progress', 'resolved'].map(f => (
@@ -317,7 +317,7 @@ export default function ComplaintMap() {
             </div>
           ) : (
             <>
-              <div className="flex-1 relative h-full">
+              <div className="flex-1 relative h-full" data-tour="map-area">
                 <MapContainer
                   center={center}
                   zoom={mapped.length > 0 ? 13 : DEFAULT_MAP_ZOOM}
@@ -390,6 +390,7 @@ export default function ComplaintMap() {
                                 {t(`common:statusFilters.${statusSlug}`, c.status?.replace(/_/g, ' '))}
                               </span>
                               <button
+                                data-tour="map-details"
                                 onClick={() => navigate(`/citizen/complaint/${c.id}`)}
                                 className="text-neutral-900 font-bold hover:underline text-[11px] flex items-center gap-1"
                               >
@@ -436,6 +437,7 @@ export default function ComplaintMap() {
                         return (
                           <div
                             key={p.id}
+                            data-tour="map-details"
                             onClick={() => navigate(`/citizen/complaint/${p.id}`)}
                             className="p-3 border border-neutral-200 hover:border-black cursor-pointer transition-colors bg-white font-mono text-xs"
                           >

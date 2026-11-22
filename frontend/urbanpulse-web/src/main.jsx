@@ -8,6 +8,7 @@ import { ChatProvider } from './context/ChatContext'
 import { TranslationProvider } from './context/TranslationContext'
 import { AccessibilityProvider } from './context/AccessibilityContext'
 import FloatingChat from './components/FloatingChat'
+import { TourProvider } from './components/tour/TourContext'
 import './i18n'
 import './index.css'
 
@@ -33,6 +34,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AccessibilityProvider>
         <AuthProvider>
           <TranslationProvider>
+            <TourProvider>
             <ChatProvider>
               <App />
               <FloatingChatGate />
@@ -52,6 +54,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 }}
               />
             </ChatProvider>
+            </TourProvider>
           </TranslationProvider>
         </AuthProvider>
       </AccessibilityProvider>

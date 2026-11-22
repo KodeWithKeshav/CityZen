@@ -126,6 +126,7 @@ export default function PhotoStep({ form, update }) {
             transition={spring}
           >
             <div
+              data-tour="submit-photo"
               onDragOver={e => { e.preventDefault(); setDragOver(true) }}
               onDragLeave={() => setDragOver(false)}
               onDrop={e => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files?.[0]) }}
@@ -302,6 +303,7 @@ function SuggestionCard({ label, categoryKey, confidence, confirmed, onYes, onCh
   const Icon = meta?.Icon
   return (
     <motion.div
+      data-tour="submit-suggestion"
       initial={{ opacity: 0, y: 14, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8 }}

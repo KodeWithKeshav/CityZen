@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { makeApiCall, apiClient, authStorage } from '../services/api'
+import { useTour } from '../components/tour/TourContext'
+import { stopSpeaking } from '../components/chat/speech'
 
 const ChatContext = createContext(null)
 
@@ -13,7 +15,8 @@ export const useChatContext = () => {
 export function ChatProvider({ children }) {
   const { t, i18n } = useTranslation('chatbot')
   const currentLang = (i18n.resolvedLanguage || i18n.language || 'en').split('-')[0].toLowerCase()
-  const welcomeText = t('floating.welcome')
+  const welcomeText = t('assistant.welcome')
+  const tour = useTour()
 
   const [messages, setMessages]         = useState([{ id: 'welcome', role: 'assistant', text: welcomeText }])
   const [isOpen, setIsOpen]             = useState(false)
@@ -141,7 +144,20 @@ export function ChatProvider({ children }) {
     }
   }, [closeChat])
 
+  // Run an assistant action: page navigation or a narrated guided tour.
+  const runAction = useCallback((action) => {
+    if (!action) return
+    if (action.type === 'tour') {
+      stopSpeaking()
+      closeChat()
+      tour.start(action.tour)
+    } else if (action.type === 'navigate') {
+      executeNav(action)
+    }
+  }, [closeChat, executeNav, tour])
+
   const clearChat = useCallback(() => {
+    stopSpeaking()
     const reset = [{ id: 'welcome', role: 'assistant', text: welcomeText }]
     messagesRef.current = reset
     setMessages(reset)
@@ -162,6 +178,7 @@ export function ChatProvider({ children }) {
       closeChat,
       clearChat,
       executeNav,
+      runAction,
       registerNavigator,
     }}>
       {children}

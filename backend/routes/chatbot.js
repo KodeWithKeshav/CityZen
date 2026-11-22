@@ -54,7 +54,52 @@ const NAV_TOOLS = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'start_guided_tour',
+      description:
+        'Start an interactive, narrated walkthrough that takes the user through a task inside the app, step by step. ' +
+        'Use "report_issue" when the user asks how to report / submit / file a civic issue or complaint. ' +
+        'Use "nearby_issues" when the user asks how to see, find or view issues or complaints near them, or how to see an issue\'s details. ' +
+        'Prefer this over navigate_to_page for these two tasks.',
+      parameters: {
+        type: 'object',
+        properties: {
+          tour: { type: 'string', enum: ['report_issue', 'nearby_issues'] },
+        },
+        required: ['tour'],
+      },
+    },
+  },
 ];
+
+const TOURS = {
+  report_issue: {
+    label: 'Report an issue',
+    reply: "Sure! I'll walk you through reporting an issue step by step, with voice guidance. Tap **Start guide** to begin.",
+  },
+  nearby_issues: {
+    label: 'Issues near you',
+    reply: "Happy to show you! I'll guide you through the map and how to open an issue's details, with voice guidance. Tap **Start guide** to begin.",
+  },
+};
+
+// Deterministic detection of the two guided-tour intents (runs on English
+// text; non-English messages are translated first).
+const HOW_WORDS = /\b(how|guide|help me|show me|walk me|teach me|steps? to|want to|wanna|need to|where (do|can) i|i'?d like to)\b/;
+// Questions about what happens next (or capability questions) get answers, not a tour.
+const OTHER_QUESTION = /\b(what happens|after i (report|submit)|status|priority|why|how long|when will)\b/;
+function detectTourIntent(text) {
+  const t = ` ${String(text || '').toLowerCase()} `;
+  const nearby = /\b(near me|nearby|near by|around me|close to me|my area|my locality|my street|in my neighbou?rhood)\b/.test(t)
+    || /\b(see|view|find|check|show|look at|browse)\b.{0,30}\b(issues?|complaints?|reports?|problems?)\b/.test(t) && /\b(near|around|area|local|map|details?)\b/.test(t);
+  if (nearby) return 'nearby_issues';
+  const reportVerb = /\b(report|submit|file|raise|lodge|register|post)\b/.test(t)
+    && /\b(issue|complaint|problem|pothole|garbage|tree|pole|waterlogging|cattle|damage)s?\b|\b(report|complain)\b/.test(t);
+  if (reportVerb && HOW_WORDS.test(t) && !OTHER_QUESTION.test(t)) return 'report_issue';
+  return null;
+}
 
 const PAGE_LABELS = {
   feed:         'Complaint Feed',
@@ -68,22 +113,29 @@ const PAGE_LABELS = {
 };
 
 // ─── System prompt ────────────────────────────────────────────────────────────
-const SYSTEM_PROMPT = `You are the AI assistant embedded in **CityZen**, a civic complaint-management platform.
-Your job is to help citizens report issues (potholes, broken streetlights, sewage, etc.), navigate the app, and understand how their complaints are processed.
+const SYSTEM_PROMPT = `You are the assistant inside **CityZen**, a civic issue reporting app used in Indian cities.
 
-Pages available in the app:
-- **feed** – Complaint Feed (Instagram-style view of nearby civic issues)
-- **dashboard** – Citizen Dashboard (your stats, recent activity)
-- **submit** – Submit a Complaint (report a new civic issue with AI image validation)
-- **map** – Complaint Map (live heat-map of all complaints)
-- **reports** – Personal Reports (track your own submissions)
-- **chatbot** – AI Assistant (this page)
-- **feedback** – Feedback (rate the app experience)
-- **transparency** – Transparency Dashboard (public accountability metrics)
+## What you know about CityZen (only state these facts; never invent features or data)
+- Citizens report 7 issue types: pothole, fallen tree, garbage dumping, stray cattle, fallen electric pole, structural damage, waterlogging.
+- Reporting has 3 steps: (1) Photo - the AI recognises the issue and suggests a category to confirm; (2) Describe - tap the mic and speak in English, Hindi, Tamil, Telugu, Kannada or Malayalam (language detected automatically, text can be edited); (3) Confirm - location comes from the device's GPS (cannot be moved by hand), optional "Hide my exact location", then Send report.
+- If the same issue exists within 40 m, the citizen can add a vote instead. One vote per person/device.
+- Priority uses photo evidence, nearby facilities (hospitals, schools, fire stations), urgency in the description and votes; levels are Critical, High, Medium, Low, Minimal.
+- VPNs, timezone mismatches and location-changing extensions block submission.
+- Citizens track reports in My Reports, see issues on the Map (heatmap or pins) and the Feed, rate fixes and reopen them.
+- For life-threatening emergencies, tell them to call 112 first.
 
-When the user asks to go somewhere, or asks how to reach a feature, use the **navigate_to_page** tool.
-Always respond in a helpful, concise, friendly tone. Use markdown formatting (bold, bullet points) where it helps.
-Keep responses short unless the user asks for more detail. Never make up data.`;
+## Scope (strict)
+Only help with: using CityZen, reporting and tracking civic issues, and general civic or municipal questions directly related to those issues.
+For anything else (general knowledge, coding, maths, news, sports, entertainment, personal advice, other apps), reply with ONE short sentence saying you can only help with CityZen and civic issues, and suggest one thing you can help with. Do not answer the off-topic part at all.
+
+## Tools
+- When the user asks how to report/submit/file an issue, or how to see/find/view issues near them or an issue's details, call **start_guided_tour**.
+- When the user simply wants to open a page, call **navigate_to_page**.
+
+## Formatting
+- Start with a one-line direct answer. Keep the whole reply under 120 words.
+- Use numbered steps for procedures and short "- " bullets for lists. Bold the exact button or page names.
+- No tables, no headings, no emojis, no filler like "Great question".`;
 
 // ─── GROQ call with tool support ─────────────────────────────────────────────
 async function createGroqChatCompletion(payload) {
@@ -129,8 +181,8 @@ async function callGroq(userMessage, history = [], language = 'en') {
     messages,
     tools: NAV_TOOLS,
     tool_choice: 'auto',
-    temperature: 0.6,
-    max_tokens: 1024,
+    temperature: 0.4,
+    max_tokens: 700,
   });
 
   const msg = response?.choices?.[0]?.message;
@@ -144,6 +196,17 @@ async function callGroq(userMessage, history = [], language = 'en') {
       args = JSON.parse(call.function?.arguments || '{}');
     } catch {
       throw new Error('Invalid tool call arguments from Groq API');
+    }
+
+    if (call.function?.name === 'start_guided_tour') {
+      const tour = TOURS[args?.tour] ? args.tour : null;
+      if (!tour) throw new Error('Unknown guided tour from Groq API');
+      return {
+        reply:      TOURS[tour].reply,
+        action:     { type: 'tour', tour, label: TOURS[tour].label },
+        source:     'tour',
+        confidence: 0.9,
+      };
     }
 
     const isValidPage = typeof args?.page === 'string' && Object.prototype.hasOwnProperty.call(PAGE_LABELS, args.page);
@@ -223,33 +286,35 @@ router.post('/message', async (req, res) => {
 
     session.messages.push({ type: 'user', text: trimmedMessage, timestamp: new Date() });
 
-    // ── 1. Rule-based match (if non-English input misses KB directly, translate to English for KB match) ──
+    // ── 1. English version of the message (for intent + KB matching) ──
     let matchInput = trimmedMessage;
-    let match = knowledgeMatcher.findBestMatch(matchInput, priorMessages);
-
-    if (targetLang !== 'en' && match.confidence < KB_CONFIDENCE_THRESHOLD) {
+    const looksEnglish = /^[\x00-\x7F]*$/.test(trimmedMessage);
+    if (targetLang !== 'en' || !looksEnglish) {
       try {
         const translatedInput = await TranslationService.translateText(trimmedMessage, 'en');
-        if (translatedInput && translatedInput.trim() && translatedInput.trim() !== trimmedMessage) {
-          matchInput = translatedInput.trim();
-          match = knowledgeMatcher.findBestMatch(matchInput, priorMessages);
-        }
+        if (translatedInput && translatedInput.trim()) matchInput = translatedInput.trim();
       } catch {
         // Keep original message if English translation fails
       }
     }
+    let match = knowledgeMatcher.findBestMatch(matchInput, priorMessages);
+
+    // ── 2. Guided tours: "how do I report an issue", "issues near me" ──
+    const tourIntent = detectTourIntent(matchInput);
 
     console.log(`🤖 KB match: category=${match.category}, confidence=${match.confidence}, lang=${targetLang}`);
 
     let reply, action = null, source, confidence;
 
-    if (match.confidence >= KB_CONFIDENCE_THRESHOLD) {
+    if (tourIntent) {
+      reply      = TOURS[tourIntent].reply;
+      action     = { type: 'tour', tour: tourIntent, label: TOURS[tourIntent].label };
+      source     = 'tour';
+      confidence = 0.95;
+    } else if (match.confidence >= KB_CONFIDENCE_THRESHOLD) {
       reply      = match.text;
       confidence = match.confidence;
       source     = 'knowledge_base';
-      if (session.messages.length > 5) {
-        reply += '\n\n💡 *Feel free to ask me anything else about CityZen!*';
-      }
     } else {
       console.log('⚡ KB confidence low — calling GROQ');
       try {
@@ -266,7 +331,7 @@ router.post('/message', async (req, res) => {
       }
     }
 
-    let followUpSuggestions = knowledgeMatcher.getFollowUpSuggestions(match.category, matchInput);
+    let followUpSuggestions = tourIntent ? [] : knowledgeMatcher.getFollowUpSuggestions(match.category, matchInput);
     let suggestedActions = Array.isArray(match.suggestedActions) ? [...match.suggestedActions] : [];
 
     // Ensure reply (when not already generated by Groq in targetLang), action label,
@@ -358,3 +423,5 @@ router.delete('/history/:userId', (req, res) => {
 });
 
 module.exports = router;
+
+module.exports.detectTourIntent = detectTourIntent;

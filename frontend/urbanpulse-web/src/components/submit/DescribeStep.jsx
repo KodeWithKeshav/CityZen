@@ -127,6 +127,7 @@ export default function DescribeStep({ form, update, onSwitchCategory }) {
         {showOrb ? (
           <motion.div
             key="orb"
+            data-tour="submit-mic"
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
@@ -182,7 +183,7 @@ export default function DescribeStep({ form, update, onSwitchCategory }) {
               </div>
             )}
 
-            <div className={`rounded-[24px] bg-white ring-1 transition-shadow duration-300 focus-within:ring-2 focus-within:ring-[#0071e3]
+            <div data-tour="submit-description" className={`rounded-[24px] bg-white ring-1 transition-shadow duration-300 focus-within:ring-2 focus-within:ring-[#0071e3]
               focus-within:shadow-[0_0_0_4px_rgba(0,113,227,0.12)] ${form.analysis?.hardBlocked ? 'ring-[#ff3b30]/50' : 'ring-black/[0.08]'}`}>
               <textarea
                 ref={textareaRef}

@@ -80,6 +80,10 @@ export const apiClient = {
     statistics: `${API_BASE_URL}/api/heat-map/statistics`,
   },
 
+  tts: {
+    speak: `${API_BASE_URL}/api/tts`,
+  },
+
   chatbot: {
     message: `${API_BASE_URL}/api/chatbot/message`,
   },

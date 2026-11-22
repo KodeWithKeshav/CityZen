@@ -24,7 +24,7 @@ export default function ConfirmStep({ form, location, onLocate, onHideExactChang
       <StepHeading title={t('flow.confirm.heading')} hint={t('flow.confirm.hint')} />
 
       {/* Map (read-only, pinned to the GPS fix) */}
-      <div className="relative rounded-[28px] overflow-hidden ring-1 ring-black/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.06)] h-[280px] sm:h-[320px] bg-[#f5f5f7]">
+      <div data-tour="submit-map" className="relative rounded-[28px] overflow-hidden ring-1 ring-black/[0.06] shadow-[0_8px_30px_rgba(0,0,0,0.06)] h-[280px] sm:h-[320px] bg-[#f5f5f7]">
         <LocationMap lat={location.lat} lng={location.lng} accuracy={location.accuracy} />
 
         <button

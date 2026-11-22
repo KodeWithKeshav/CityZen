@@ -109,6 +109,7 @@ app.use('/api/heat-map', require('./routes/heatMap'));
 app.use('/api/transcribe', require('./routes/transcribe'));
 app.use('/api/translate', require('./routes/translate'));
 app.use('/api/chatbot', require('./routes/chatbot'));
+app.use('/api/tts', require('./routes/tts'));
 app.use('/api/statistics', require('./routes/statistics'));
 app.use('/api/transparency', require('./routes/transparency'));
 app.use('/api/emotion', require('./routes/emotion'));

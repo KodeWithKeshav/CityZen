@@ -230,7 +230,7 @@ export default function ComplaintDetail() {
   const voteTotal = activeComplaint.votes ?? activeComplaint.vote_count ?? 0
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 p-4 sm:p-6 lg:p-8 pb-12">
+    <div className="max-w-4xl mx-auto space-y-6 p-4 sm:p-6 lg:p-8 pb-12" data-tour="complaint-detail">
       {/* Navigation header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black pb-3">
         <button

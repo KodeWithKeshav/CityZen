@@ -327,7 +327,7 @@ export default function SubmitComplaint() {
                   {t('flow.title')}
                 </motion.h1>
                 <p className="mt-2 text-[17px] text-[#6e6e73]">{t('flow.subtitle')}</p>
-                <div className="mt-6">
+                <div className="mt-6" data-tour="submit-progress">
                   <StepProgress steps={stepLabels} current={step} />
                 </div>
               </header>
@@ -375,6 +375,7 @@ export default function SubmitComplaint() {
               <Button
                 className="flex-1"
                 variant={step === 2 ? 'blue' : 'primary'}
+                data-tour={step === 2 ? 'submit-send' : 'submit-continue'}
                 onClick={next}
                 disabled={!canContinue}
                 loading={submitting || checking}
