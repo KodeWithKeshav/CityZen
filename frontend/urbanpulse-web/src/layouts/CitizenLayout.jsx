@@ -80,6 +80,7 @@ export default function CitizenLayout() {
   const allPages = [...primary, ...secondary, { to: '/citizen/submit', label: t('tabs.report') }, { to: '/citizen/complaint', label: t('tabs.feed') }]
   const pageTitle = allPages.find(p => location.pathname.startsWith(p.to))?.label || 'CityZen'
   const inSubmitFlow = location.pathname.startsWith('/citizen/submit')
+  const isHome = location.pathname.startsWith('/citizen/dashboard')
   const currentLanguage = SUPPORTED_LANGUAGES.find(l => l.code === (i18n.resolvedLanguage || i18n.language || 'en').split('-')[0])
 
   if (!languageChosen || pickingLanguage) {
@@ -129,7 +130,7 @@ export default function CitizenLayout() {
         {/* ─── Main ─── */}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {/* Top bar */}
-          <header className="cz-flow h-14 flex-shrink-0 flex items-center gap-3 px-4 md:px-6 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl">
+          <header className={`cz-flow h-14 flex-shrink-0 items-center gap-3 px-4 md:px-6 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl ${isHome ? 'hidden md:flex' : 'flex'}`}>
             {/* Mobile: logo + page title */}
             <div className="md:hidden flex items-center gap-2.5 min-w-0 flex-1">
               <img src="/cityzen-mark.png" alt="CityZen" className="w-7 h-7 object-contain flex-shrink-0" />
@@ -180,7 +181,7 @@ export default function CitizenLayout() {
             </div>
           </header>
 
-          <main className={`flex-1 overflow-y-auto ${inSubmitFlow ? '' : 'pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0'}`}>
+          <main className={`flex-1 overflow-y-auto ${inSubmitFlow ? '' : 'pb-[calc(92px+env(safe-area-inset-bottom))] md:pb-0'}`}>
             <Outlet />
           </main>
         </div>
@@ -188,11 +189,11 @@ export default function CitizenLayout() {
         {/* ─── Mobile tab bar ─── */}
         {!inSubmitFlow && (
           <nav
-            className="cz-flow md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-black/[0.06] bg-white/85 backdrop-blur-2xl backdrop-saturate-150"
+            className="cz-flow md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#f0f4f9]/95 backdrop-blur-2xl backdrop-saturate-150"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             aria-label="Primary"
           >
-            <div className="relative h-[64px] grid grid-cols-5 items-center">
+            <div className="relative h-[72px] grid grid-cols-5 items-center">
               <TabLink to="/citizen/dashboard" label={t('tabs.home')} icon={LuHouse} />
               <TabLink to="/citizen/feed" label={t('tabs.feed')} icon={LuNewspaper} />
               <div className="flex justify-center">
@@ -204,20 +205,19 @@ export default function CitizenLayout() {
                   whileHover={{ scale: 1.05 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 18 }}
                   className="-mt-7 w-[60px] h-[60px] rounded-[9999px] text-white flex items-center justify-center
-                    bg-gradient-to-b from-[#2997ff] to-[#0071e3] ring-[5px] ring-[#f5f5f7]
-                    shadow-[0_10px_24px_rgba(0,113,227,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                    bg-gradient-to-b from-[#4c8df6] to-[#0b57d0] ring-[5px] ring-[#f0f4f9]
+                    shadow-[0_10px_24px_rgba(11,87,208,0.4),inset_0_1px_0_rgba(255,255,255,0.35)]"
                 >
                   <LuPlus className="w-7 h-7" strokeWidth={2.6} />
                 </motion.button>
               </div>
               <TabLink to="/citizen/map" label={t('tabs.map')} icon={LuMap} />
-              <button
-                type="button"
-                onClick={() => setMoreOpen(true)}
-                className={`h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${moreOpen ? 'text-[#0071e3]' : 'text-[#8e8e93]'}`}
-              >
-                <LuEllipsis className="w-6 h-6" />
-                {t('tabs.more')}
+              <button type="button" onClick={() => setMoreOpen(true)} className="h-full flex flex-col items-center justify-center gap-1">
+                <span className="relative w-16 h-8 flex items-center justify-center">
+                  {moreOpen && <span className="absolute inset-0 rounded-[9999px] bg-[#c2e7ff]" />}
+                  <LuEllipsis className={`relative w-[22px] h-[22px] ${moreOpen ? 'text-[#001d35]' : 'text-[#444746]'}`} />
+                </span>
+                <span className={`text-[12px] ${moreOpen ? 'font-semibold text-[#1f1f1f]' : 'font-medium text-[#444746]'}`}>{t('tabs.more')}</span>
               </button>
             </div>
           </nav>
@@ -307,11 +307,12 @@ function TabLink({ to, label, icon: Icon }) {
   return (
     <NavLink to={to} className="h-full">
       {({ isActive }) => (
-        <span className={`h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${isActive ? 'text-[#0071e3]' : 'text-[#8e8e93]'}`}>
-          <motion.span animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }} transition={spring}>
-            <Icon className="w-6 h-6" strokeWidth={isActive ? 2.3 : 1.9} />
-          </motion.span>
-          <span className="truncate max-w-[64px]">{label}</span>
+        <span className="h-full flex flex-col items-center justify-center gap-1">
+          <span className="relative w-16 h-8 flex items-center justify-center">
+            {isActive && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[9999px] bg-[#c2e7ff]" transition={spring} />}
+            <Icon className={`relative w-[22px] h-[22px] transition-colors ${isActive ? 'text-[#001d35]' : 'text-[#444746]'}`} strokeWidth={isActive ? 2.4 : 1.9} />
+          </span>
+          <span className={`text-[12px] truncate max-w-[72px] transition-colors ${isActive ? 'font-semibold text-[#1f1f1f]' : 'font-medium text-[#444746]'}`}>{label}</span>
         </span>
       )}
     </NavLink>

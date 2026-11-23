@@ -155,12 +155,11 @@ export default function PhotoStep({ form, update, onValid }) {
                 transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               />
 
-              {/* Scanning: dim + sweeping light bar + corner brackets */}
+              {/* Scanning: dim + sweeping light bar */}
               <AnimatePresence>
                 {busy && (
                   <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
                     <div className="absolute inset-0 bg-black/30" />
-                    <ScanFrame />
                     {phase === 'scanning' && (
                       <motion.div
                         className="absolute inset-x-0 h-24"
@@ -225,21 +224,6 @@ export default function PhotoStep({ form, update, onValid }) {
         )}
       </AnimatePresence>
     </div>
-  )
-}
-
-// Four animated corner brackets, like a camera focus frame.
-function ScanFrame() {
-  const corner = 'absolute w-9 h-9 border-white/90'
-  return (
-    <motion.div className="absolute inset-6" initial={{ scale: 1.06, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }}>
-      <motion.div className="absolute inset-0" animate={{ scale: [1, 0.98, 1] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}>
-        <span className={`${corner} top-0 left-0 border-t-[3px] border-l-[3px] rounded-tl-[14px]`} />
-        <span className={`${corner} top-0 right-0 border-t-[3px] border-r-[3px] rounded-tr-[14px]`} />
-        <span className={`${corner} bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[14px]`} />
-        <span className={`${corner} bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-[14px]`} />
-      </motion.div>
-    </motion.div>
   )
 }
 

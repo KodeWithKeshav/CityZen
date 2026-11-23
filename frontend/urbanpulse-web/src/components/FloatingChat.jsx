@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion'
 import { LuSquarePen, LuMaximize2, LuChevronDown, LuMessageCircle } from 'react-icons/lu'
@@ -13,6 +13,8 @@ import './submit/submitFlow.css'
 export default function FloatingChat() {
   const { t } = useTranslation('chatbot')
   const navigate = useNavigate()
+  // The report flow has its own bottom action bar (and no tab bar): sit above it.
+  const inSubmitFlow = useLocation().pathname.startsWith('/citizen/submit')
   const {
     messages, loading, followUps, isMinimised, hasUnread,
     sendMessage, openChat, closeChat, clearChat, runAction, registerNavigator,
@@ -47,9 +49,11 @@ export default function FloatingChat() {
               exit={{ opacity: 0, y: 16, scale: 0.96 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               style={{ transformOrigin: 'bottom right' }}
-              className="fixed z-50 bottom-[calc(160px+env(safe-area-inset-bottom))] md:bottom-[84px] right-3 left-3 sm:left-auto sm:right-5 sm:w-[390px] h-[min(620px,calc(100dvh-13rem))] md:h-[min(620px,calc(100dvh-7rem))]
+              className={`fixed z-[700] right-3 left-3 sm:left-auto sm:right-5 sm:w-[390px] ${inSubmitFlow
+                ? 'bottom-[calc(164px+env(safe-area-inset-bottom))] h-[min(620px,calc(100dvh-13rem))]'
+                : 'bottom-[calc(160px+env(safe-area-inset-bottom))] md:bottom-[84px] h-[min(620px,calc(100dvh-13rem))] md:h-[min(620px,calc(100dvh-7rem))]'}
                 flex flex-col rounded-[28px] overflow-hidden bg-white/90 backdrop-blur-2xl
-                shadow-[0_24px_80px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.05)]"
+                shadow-[0_24px_80px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.05)]`}
               role="dialog"
               aria-label={t('assistant.title')}
             >
@@ -90,8 +94,8 @@ export default function FloatingChat() {
           whileTap={{ scale: 0.92 }}
           transition={{ type: 'spring', stiffness: 400, damping: 22 }}
           aria-label={t('assistant.title')}
-          className="fixed z-50 bottom-[calc(92px+env(safe-area-inset-bottom))] right-4 md:bottom-5 md:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center
-            bg-[#1d1d1f] hover:bg-black shadow-[0_10px_30px_rgba(0,0,0,0.28)]"
+          className={`fixed z-[700] right-4 md:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center ${inSubmitFlow ? 'bottom-[calc(96px+env(safe-area-inset-bottom))]' : 'bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-5'}
+            bg-[#1d1d1f] hover:bg-black shadow-[0_10px_30px_rgba(0,0,0,0.28)]`}
         >
           <AnimatePresence mode="wait" initial={false}>
             <motion.span

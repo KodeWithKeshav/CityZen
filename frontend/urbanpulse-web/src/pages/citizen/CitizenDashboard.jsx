@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { makeApiCall, apiClient } from '../../services/api'
 import { useTranslatedText } from '../../context/TranslationContext'
 import '../../components/submit/submitFlow.css'
+import MobileHome from './MobileHome'
 
 const spring = { type: 'spring', stiffness: 300, damping: 28 }
 
@@ -20,6 +21,7 @@ export default function CitizenDashboard() {
   const navigate = useNavigate()
   const [stats, setStats] = useState({ pending: 0, resolved: 0, total: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
+  const [recent, setRecent] = useState([])
 
   useEffect(() => {
     let isMounted = true
@@ -35,6 +37,19 @@ export default function CitizenDashboard() {
       })
       .catch(err => console.error('Failed to fetch stats', err))
       .finally(() => { if (isMounted) setStatsLoading(false) })
+    // Latest reports in the city for the mobile "Recent" row.
+    makeApiCall(apiClient.complaints.all)
+      .then(res => {
+        if (!isMounted) return
+        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res?.complaints) ? res.complaints : []
+        const sorted = [...list].sort((a, b) => new Date(b.created_at || b.createdAt || 0) - new Date(a.created_at || a.createdAt || 0))
+        setRecent(sorted.slice(0, 4).map(c => ({
+          id: c.id,
+          title: c.title || c.complaintTitle || '',
+          category: (c.category || c.issueType || '').toLowerCase(),
+        })))
+      })
+      .catch(() => {})
     return () => { isMounted = false }
   }, [])
 
@@ -56,9 +71,14 @@ export default function CitizenDashboard() {
     { to: '/citizen/chatbot', icon: LuMessageCircle, tint: '#ff9f0a', title: t('citizen:home.assistant.title'), sub: t('citizen:home.assistant.sub') },
   ]
 
+  const initial = (name || 'C').trim().charAt(0).toUpperCase()
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="cz-flow max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-10">
+      <div className="md:hidden">
+        <MobileHome stats={stats} statsLoading={statsLoading} recent={recent} initial={initial} />
+      </div>
+      <div className="cz-flow hidden md:block max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-10">
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
           <p className="text-[15px] font-medium text-[#86868b]">{t(`citizen:home.greeting.${greetingKey}`)}</p>
           <h1 className="text-[34px] sm:text-[40px] leading-tight font-semibold tracking-[-0.03em] text-[#1d1d1f]">{name}</h1>

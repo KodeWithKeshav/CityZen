@@ -299,6 +299,19 @@
     "assistant": {
       "title": "Ask the assistant",
       "sub": "Get help with anything in CityZen"
-    }
+    },
+    "search": "Search issues or places",
+    "heroLine2": "Report it in a minute",
+    "heroLink": "It's quick",
+    "actions": {
+      "report": "Report an issue",
+      "nearby": "Issues near me",
+      "reports": "My reports",
+      "assistant": "Ask assistant"
+    },
+    "recentTitle": "Recent in your city",
+    "seeAll": "See all",
+    "byType": "Report by type",
+    "noRecent": "No reports yet. Be the first!"
   }
 }
