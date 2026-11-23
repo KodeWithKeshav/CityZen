@@ -72,15 +72,18 @@ router.post('/audio', handleAudioUpload, async (req, res) => {
   const audioFilePath = req.file.path;
 
   try {
-    const { transcript, languageUsed } = await SttProviderService.transcribe({
+    console.log(`[STT] clip: ${req.file.size} bytes, ${req.file.mimetype}, language=${language}`);
+    const { transcript, languageUsed, provider } = await SttProviderService.transcribe({
       audioPath: audioFilePath,
       language,
     });
+    console.log(`[STT] ${provider || 'provider'} -> ${languageUsed}: "${transcript.slice(0, 60)}"`);
 
     return res.json({
       success: true,
       transcript,
       language: languageUsed,
+      provider,
     });
   } catch (error) {
     console.error('Transcription error:', error.message);

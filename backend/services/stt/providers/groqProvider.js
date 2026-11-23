@@ -47,7 +47,10 @@ function normalizePhrase(text) {
  * known filler phrase, or every segment flagged as probably silent.
  */
 function looksLikeSilenceHallucination(transcript, segments) {
-  if (HALLUCINATION_PHRASES.has(normalizePhrase(transcript))) return true;
+  const normalized = normalizePhrase(transcript);
+  // Nothing but punctuation / a single character ("." , "-") is not speech.
+  if (normalized.replace(/\s/g, '').length < 2) return true;
+  if (HALLUCINATION_PHRASES.has(normalized)) return true;
   if (Array.isArray(segments) && segments.length > 0) {
     return segments.every(seg => typeof seg.no_speech_prob === 'number' && seg.no_speech_prob > 0.6);
   }

@@ -168,7 +168,8 @@ export function Composer({ value, onChange, onSend, loading, size = 'md', autoFo
       requestAnimationFrame(() => inputRef.current?.focus())
     },
     onError: (code) => {
-      if (code === 'no_speech') toast(t('assistant.noSpeech'), { icon: '🎙️' })
+      if (code === 'silent_mic') toast.error(t('assistant.silentMic'), { duration: 6000 })
+      else if (code === 'no_speech') toast(t('assistant.noSpeech'), { icon: '🎙️' })
       else toast.error(t('assistant.voiceError'))
     },
   })

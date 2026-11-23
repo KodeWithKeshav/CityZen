@@ -152,7 +152,8 @@ async function transcribe({ audioPath, language } = {}) {
       transcript = data;
     }
 
-    if (!transcript || !transcript.trim()) {
+    // Empty, or nothing but punctuation, means no speech was recognised.
+    if (!transcript || transcript.replace(/[\s\p{P}\p{S}]/gu, '').length < 2) {
       const err = new Error('No speech detected (Sarvam API returned an empty transcript)');
       err.code = 'NO_SPEECH';
       throw err;

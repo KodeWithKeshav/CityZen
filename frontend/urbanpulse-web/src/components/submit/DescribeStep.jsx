@@ -37,7 +37,8 @@ export default function DescribeStep({ form, update, onSwitchCategory }) {
       requestAnimationFrame(() => textareaRef.current?.focus())
     },
     onError: (code) => {
-      if (code === 'no_speech') toast(t('flow.describe.noSpeech'), { icon: '🎙️' })
+      if (code === 'silent_mic') toast.error(t('flow.describe.silentMic'), { duration: 6000 })
+      else if (code === 'no_speech') toast(t('flow.describe.noSpeech'), { icon: '🎙️' })
       else if (code === 'mic') toast.error(t('flow.describe.micDenied'))
       else if (code === 'unsupported') toast.error(t('voice.notSupported'))
       else if (code === 'upload') toast.error(t('voice.uploadError'))

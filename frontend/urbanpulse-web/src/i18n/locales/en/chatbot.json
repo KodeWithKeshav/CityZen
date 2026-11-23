@@ -84,7 +84,8 @@
       "end": "End guide",
       "mute": "Mute voice",
       "unmute": "Turn voice on"
-    }
+    },
+    "silentMic": "Your microphone isn't picking up any sound. Check that the right microphone is selected and not muted, then try again."
   },
   "tour": {
     "report_issue": {

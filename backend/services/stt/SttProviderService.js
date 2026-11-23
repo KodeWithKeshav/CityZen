@@ -42,13 +42,12 @@ async function transcribe({ audioPath, language, provider } = {}) {
   try {
     return await impl.transcribe({ audioPath, language: safeLanguage });
   } catch (primaryError) {
-    // Silence isn't a provider failure: don't ask Whisper, which tends to
-    // invent text ("Thank you") for silent audio.
-    if (primaryError.code === 'NO_SPEECH') throw primaryError;
-
-    // If primary provider failed and was sarvam, automatically fall back to groq if available
+    // If Sarvam failed - or heard nothing - ask Groq Whisper as a second
+    // opinion. Whisper's silence hallucinations ("Thank you") are rejected
+    // by groqProvider's guard, so a genuinely silent clip still ends up as
+    // NO_SPEECH rather than invented text.
     if (chosenProvider === 'sarvam' && process.env.GROQ_API_KEY && PROVIDERS.groq) {
-      console.warn(`[STT] Sarvam provider failed (${primaryError.message}), falling back to Groq Whisper...`);
+      console.warn(`[STT] Sarvam ${primaryError.code === 'NO_SPEECH' ? 'heard no speech' : `failed (${primaryError.message})`}, trying Groq Whisper...`);
       try {
         return await PROVIDERS.groq.transcribe({ audioPath, language: safeLanguage });
       } catch (fallbackError) {

@@ -22,6 +22,10 @@ export default function useVoiceRecorder({ onTranscript, onError }) {
   const audioCtxRef = useRef(null)
   const rafRef = useRef(null)
   const timerRef = useRef(null)
+  // Loudest input seen during the recording, and whether the meter actually
+  // ran (so a silent microphone can be told apart from a quiet voice).
+  const peakRef = useRef(0)
+  const meterFramesRef = useRef(0)
   const mountedRef = useRef(true)
   const callbacksRef = useRef({ onTranscript, onError })
   callbacksRef.current = { onTranscript, onError }
@@ -91,7 +95,9 @@ export default function useVoiceRecorder({ onTranscript, onError }) {
       return
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      })
       if (!mountedRef.current) {
         stream.getTracks().forEach(track => track.stop())
         return
@@ -103,18 +109,23 @@ export default function useVoiceRecorder({ onTranscript, onError }) {
       if (Ctx) {
         const ctx = new Ctx()
         audioCtxRef.current = ctx
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {})
         const analyser = ctx.createAnalyser()
-        analyser.fftSize = 512
+        analyser.fftSize = 1024
         ctx.createMediaStreamSource(stream).connect(analyser)
-        const buf = new Uint8Array(analyser.fftSize)
+        // Float samples: 8-bit data rounds quiet speech down to zero.
+        const buf = new Float32Array(analyser.fftSize)
+        peakRef.current = 0
+        meterFramesRef.current = 0
         const tick = () => {
-          analyser.getByteTimeDomainData(buf)
+          analyser.getFloatTimeDomainData(buf)
           let sum = 0
-          for (let i = 0; i < buf.length; i++) {
-            const v = (buf[i] - 128) / 128
-            sum += v * v
-          }
+          for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i]
           const rms = Math.sqrt(sum / buf.length)
+          if (ctx.state === 'running') {
+            meterFramesRef.current += 1
+            if (rms > peakRef.current) peakRef.current = rms
+          }
           level.set(Math.min(1, rms * 4.5))
           rafRef.current = requestAnimationFrame(tick)
         }
@@ -133,6 +144,14 @@ export default function useVoiceRecorder({ onTranscript, onError }) {
         if (blob.size === 0) {
           setStatus('idle')
           callbacksRef.current.onError?.('empty')
+          return
+        }
+        // The microphone delivered (near) pure silence for the whole clip:
+        // almost always the wrong input device or a muted mic. Say so
+        // instead of uploading. Threshold ~ -54 dBFS, well below speech.
+        if (meterFramesRef.current > 15 && peakRef.current < 0.002) {
+          setStatus('idle')
+          callbacksRef.current.onError?.('silent_mic')
           return
         }
         transcribe(blob)

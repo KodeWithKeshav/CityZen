@@ -167,7 +167,8 @@
       "micDenied": "Microphone access was blocked. You can type instead.",
       "noSpeech": "We couldn't hear anything. Try again a little closer to the mic.",
       "inEnglish": "In English",
-      "translating": "Translating…"
+      "translating": "Translating…",
+      "silentMic": "Your microphone isn't picking up any sound. Check that the right microphone is selected and not muted, then try again."
     },
     "confirm": {
       "heading": "Confirm and send",
