@@ -128,21 +128,21 @@
     },
     "nearby_issues": {
       "modes": {
-        "title": "Heatmap or pins",
-        "body": "The heatmap shows where issues cluster. Switch to Pins to see each report on its own."
+        "title": "Pins or heatmap",
+        "body": "Tap this button to switch between pins and a heatmap that shows where issues cluster."
       },
       "filters": {
-        "title": "Filter the map",
-        "body": "Show only pending, in progress or resolved issues, and pick a time range."
+        "title": "Filter by status",
+        "body": "Show only issues that are received, in progress or completed."
       },
       "map": {
-        "title": "Tap an issue",
-        "body": "Tap any pin on the map to see a quick summary of that report."
+        "title": "Tap a pin",
+        "body": "Each pin is a report. Tap one to highlight it in the cards below."
       },
       "details": {
-        "title": "Open the details",
-        "body": "Tap Details to open the full report.",
-        "wait": "Tap a pin on the map, and I'll show you how to open it."
+        "title": "Open a report",
+        "body": "Swipe through the cards and tap one to open the full report.",
+        "wait": "Switch to pins to see the report cards."
       },
       "detail": {
         "title": "Everything about the issue",

@@ -27,7 +27,7 @@ export const TOURS = {
     steps: [
       { id: 'modes', target: 'map-modes' },
       { id: 'filters', target: 'map-filters' },
-      { id: 'map', target: 'map-area', advanceWhen: 'map-details' },
+      { id: 'map', target: 'map-area' },
       { id: 'details', target: 'map-details', wait: true, advanceWhen: 'complaint-detail' },
       { id: 'detail', target: 'complaint-detail', wait: true },
       { id: 'done', target: null },

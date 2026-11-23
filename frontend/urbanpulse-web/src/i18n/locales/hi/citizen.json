@@ -338,5 +338,58 @@
         "question": "आपात स्थिति में मुझे क्या करना चाहिए?"
       }
     }
+  },
+  "simple": {
+    "myReports": "मेरी रिपोर्टें",
+    "searchReports": "शीर्षक, जगह या ID से खोजें",
+    "searchMap": "समस्याएँ या जगह खोजें",
+    "clear": "साफ़ करें",
+    "filterLabel": "स्थिति से छाँटें",
+    "filters": {
+      "all": "सभी",
+      "pending": "प्राप्त",
+      "in_progress": "प्रगति में",
+      "resolved": "पूर्ण",
+      "rejected": "बंद"
+    },
+    "status": {
+      "pending": "प्राप्त",
+      "in_progress": "प्रगति में",
+      "resolved": "पूर्ण",
+      "rejected": "बंद"
+    },
+    "emptyTitle": "अभी कोई रिपोर्ट नहीं",
+    "emptyHint": "जब आप कोई समस्या रिपोर्ट करेंगे, वह यहाँ दिखेगी।",
+    "noMatch": "आपकी खोज से कुछ नहीं मिला।",
+    "untitled": "बिना शीर्षक की रिपोर्ट",
+    "noAddress": "स्थान उपलब्ध नहीं",
+    "loadingMap": "नक्शा लोड हो रहा है…",
+    "noneOnMap": "यहाँ दिखाने के लिए कोई समस्या नहीं।",
+    "nearMe": "मेरा स्थान दिखाएँ",
+    "locationUnavailable": "आपका स्थान नहीं मिल सका।",
+    "showHeatmap": "हीटमैप दिखाएँ",
+    "showPins": "पिन दिखाएँ",
+    "back": "वापस",
+    "share": "लिंक कॉपी करें",
+    "openInMaps": "मैप्स में खोलें",
+    "reportedOn": "रिपोर्ट किया {{date}}",
+    "support": "इस रिपोर्ट का समर्थन करें",
+    "supported": "आप इसका समर्थन करते हैं",
+    "supporters": "समर्थन करने वाले लोग",
+    "reopen": "फिर से खोलें",
+    "photo": "समस्या की फ़ोटो",
+    "explainPhoto": "AI ने यह फ़ोटो कैसे समझी",
+    "description": "विवरण",
+    "updates": "अपडेट",
+    "reportReceived": "रिपोर्ट प्राप्त हुई",
+    "updatesEmpty": "टीम जल्द ही आपकी रिपोर्ट देखेगी।",
+    "moreDetails": "और जानकारी",
+    "priority": "प्राथमिकता",
+    "photoCheck": "फ़ोटो जाँच",
+    "photoOk": "असली लगती है",
+    "photoDoubt": "जाँच ज़रूरी",
+    "notFound": "यह रिपोर्ट नहीं मिली",
+    "notFoundHint": "शायद इसे हटा दिया गया है।",
+    "goBack": "वापस जाएँ"
   }
 }

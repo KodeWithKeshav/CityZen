@@ -338,5 +338,58 @@
         "question": "What should I do in an emergency?"
       }
     }
+  },
+  "simple": {
+    "myReports": "My reports",
+    "searchReports": "Search by title, place or ID",
+    "searchMap": "Search issues or places",
+    "clear": "Clear",
+    "filterLabel": "Filter by status",
+    "filters": {
+      "all": "All",
+      "pending": "Received",
+      "in_progress": "In progress",
+      "resolved": "Completed",
+      "rejected": "Closed"
+    },
+    "status": {
+      "pending": "Received",
+      "in_progress": "In progress",
+      "resolved": "Completed",
+      "rejected": "Closed"
+    },
+    "emptyTitle": "No reports yet",
+    "emptyHint": "When you report an issue, it will show up here.",
+    "noMatch": "Nothing matches your search.",
+    "untitled": "Untitled report",
+    "noAddress": "Location not available",
+    "loadingMap": "Loading map…",
+    "noneOnMap": "No issues to show here.",
+    "nearMe": "Show my location",
+    "locationUnavailable": "We couldn't get your location.",
+    "showHeatmap": "Show heatmap",
+    "showPins": "Show pins",
+    "back": "Back",
+    "share": "Copy link",
+    "openInMaps": "Open in Maps",
+    "reportedOn": "Reported {{date}}",
+    "support": "Support this report",
+    "supported": "You support this",
+    "supporters": "People supporting",
+    "reopen": "Reopen",
+    "photo": "Photo of the issue",
+    "explainPhoto": "How AI read this photo",
+    "description": "Description",
+    "updates": "Updates",
+    "reportReceived": "Report received",
+    "updatesEmpty": "A team will review your report soon.",
+    "moreDetails": "More details",
+    "priority": "Priority",
+    "photoCheck": "Photo check",
+    "photoOk": "Looks genuine",
+    "photoDoubt": "Needs review",
+    "notFound": "We couldn't find this report",
+    "notFoundHint": "It may have been removed.",
+    "goBack": "Go back"
   }
 }

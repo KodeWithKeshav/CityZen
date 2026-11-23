@@ -77,7 +77,7 @@ export default function CitizenLayout() {
     { to: '/citizen/feedback', label: t('tabs.feedback'), icon: LuStar, tint: '#ff9f0a' },
     { to: '/citizen/settings', label: t('tabs.settings'), icon: LuSettings, tint: '#8e8e93' },
   ]
-  const allPages = [...primary, ...secondary, { to: '/citizen/submit', label: t('tabs.report') }, { to: '/citizen/complaint', label: t('tabs.feed') }]
+  const allPages = [...primary, ...secondary, { to: '/citizen/submit', label: t('tabs.report') }, { to: '/citizen/complaint', label: t('tabs.reportDetails') }]
   const pageTitle = allPages.find(p => location.pathname.startsWith(p.to))?.label || 'CityZen'
   const inSubmitFlow = location.pathname.startsWith('/citizen/submit')
   const isHome = location.pathname.startsWith('/citizen/dashboard')

@@ -148,7 +148,8 @@
     "settings": "Settings",
     "language": "Language",
     "signOut": "Sign out",
-    "close": "Close"
+    "close": "Close",
+    "reportDetails": "Report details"
   },
   "onboarding": {
     "language": {

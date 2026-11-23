@@ -14,7 +14,10 @@ export default function FloatingChat() {
   const { t } = useTranslation('chatbot')
   const navigate = useNavigate()
   // The report flow has its own bottom action bar (and no tab bar): sit above it.
-  const inSubmitFlow = useLocation().pathname.startsWith('/citizen/submit')
+  const { pathname } = useLocation()
+  const inSubmitFlow = pathname.startsWith('/citizen/submit')
+  // The map has a row of report cards along the bottom: sit above them.
+  const onMap = pathname.startsWith('/citizen/map')
   const {
     messages, loading, followUps, isMinimised, hasUnread,
     sendMessage, openChat, closeChat, clearChat, runAction, registerNavigator,
@@ -94,7 +97,7 @@ export default function FloatingChat() {
           whileTap={{ scale: 0.92 }}
           transition={{ type: 'spring', stiffness: 400, damping: 22 }}
           aria-label={t('assistant.title')}
-          className={`fixed z-[700] right-4 md:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center ${inSubmitFlow ? 'bottom-[calc(96px+env(safe-area-inset-bottom))]' : 'bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-5'}
+          className={`fixed z-[700] right-4 md:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center ${inSubmitFlow ? 'bottom-[calc(96px+env(safe-area-inset-bottom))]' : onMap ? 'bottom-[calc(232px+env(safe-area-inset-bottom))] md:bottom-[150px]' : 'bottom-[calc(92px+env(safe-area-inset-bottom))] md:bottom-5'}
             bg-[#1d1d1f] hover:bg-black shadow-[0_10px_30px_rgba(0,0,0,0.28)]`}
         >
           <AnimatePresence mode="wait" initial={false}>

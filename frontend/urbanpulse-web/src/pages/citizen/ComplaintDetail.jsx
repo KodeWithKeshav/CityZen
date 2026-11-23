@@ -1,24 +1,34 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { makeApiCall, apiClient } from '../../services/api'
+import { MotionConfig } from 'framer-motion'
+import { MapContainer, TileLayer, CircleMarker } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
 import toast from 'react-hot-toast'
 import {
-  HiArrowLeft,
-  HiLocationMarker,
-  HiThumbUp,
-  HiExclamationCircle,
-  HiShieldCheck,
-  HiShare,
-  HiSparkles,
-  HiChartBar,
-} from 'react-icons/hi'
+  LuChevronLeft, LuShare, LuMapPin, LuThumbsUp, LuCheck, LuSparkles, LuChevronDown,
+  LuRotateCcw, LuExternalLink, LuCircleAlert,
+} from 'react-icons/lu'
+import { makeApiCall, apiClient } from '../../services/api'
 import { getPriorityTier, normalizePriorityScore, getCategoryLabel } from '../../utils/priorityUtils'
 import { useTranslatedObject, useTranslatedList } from '../../context/TranslationContext'
 import { formatLocalizedDateTime } from '../../utils/dateLocale'
 import ExplainAiModal from '../../components/ExplainAiModal'
 import GeometryEstimateCard from '../../components/GeometryEstimateCard'
+import { categoryMeta } from '../../components/submit/constants'
+import { normalizeStatus, statusStyle, shortId, reportAddress, reportCoords, reportCategory } from '../../components/simple/reportUi'
+import '../../components/submit/submitFlow.css'
 
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY
+const TILE_URL = GOOGLE_MAPS_API_KEY
+  ? `https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&key=${GOOGLE_MAPS_API_KEY}`
+  : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+
+/**
+ * One report, 311-style: ID and status, title, where it is (with a small
+ * map), a big Support button, photo, description and the update timeline.
+ * Technical AI / priority details are folded away under "More details".
+ */
 export default function ComplaintDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -30,13 +40,7 @@ export default function ComplaintDetail() {
   const [showAiExplainModal, setShowAiExplainModal] = useState(false)
   const [reopening, setReopening] = useState(false)
 
-  const STATUS_CONFIG = {
-    pending: { label: t('admin:status.pending'), bg: 'bg-amber-50 text-amber-900 border-amber-300' },
-    in_progress: { label: t('admin:status.inProgress'), bg: 'bg-blue-50 text-blue-900 border-blue-300' },
-    'in-progress': { label: t('admin:status.inProgress'), bg: 'bg-blue-50 text-blue-900 border-blue-300' },
-    resolved: { label: t('admin:status.resolved'), bg: 'bg-emerald-50 text-emerald-900 border-emerald-300' },
-    rejected: { label: t('admin:status.rejected'), bg: 'bg-rose-50 text-rose-900 border-rose-300' },
-  }
+
 
   const translatedComplaint = useTranslatedObject(complaint, [
     'title',
@@ -183,14 +187,14 @@ export default function ComplaintDetail() {
     }
   }
 
+
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto space-y-6 p-4 sm:p-6 lg:p-8">
-        <div className="h-6 w-32 bg-neutral-200 animate-pulse"></div>
-        <div className="border border-neutral-200 p-6 sm:p-8 space-y-4 bg-white">
-          <div className="h-8 w-3/4 bg-neutral-200 animate-pulse"></div>
-          <div className="h-4 w-1/2 bg-neutral-200 animate-pulse"></div>
-          <div className="h-48 w-full bg-neutral-100 animate-pulse"></div>
+      <div className="cz-flow bg-[#f5f5f7] min-h-full">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 space-y-4">
+          <div className="h-10 w-28 rounded-[9999px] bg-white animate-pulse" />
+          <div className="h-[340px] rounded-[20px] bg-white animate-pulse" />
+          <div className="h-[160px] rounded-[20px] bg-white animate-pulse" />
         </div>
       </div>
     )
@@ -198,382 +202,244 @@ export default function ComplaintDetail() {
 
   if (!complaint) {
     return (
-      <div className="max-w-xl mx-auto p-4 sm:p-6 lg:p-8">
-        <div className="border border-neutral-300 p-8 sm:p-12 text-center bg-white">
-          <HiExclamationCircle className="w-12 h-12 text-neutral-400 mx-auto mb-3" />
-          <h2 className="font-serif text-xl font-bold text-neutral-900 uppercase">
-            {t('citizen:complaintDetail.notFoundTitle')}
-          </h2>
-          <p className="text-sm text-neutral-500 font-sans mt-1">
-            {t('citizen:complaintDetail.notFoundDesc')}
-          </p>
-          <button
-            onClick={() => navigate(-1)}
-            className="mt-6 px-4 py-2 bg-black text-white font-mono text-xs uppercase"
-          >
-            {t('citizen:complaintDetail.returnToLedger')}
-          </button>
+      <div className="cz-flow bg-[#f5f5f7] min-h-full">
+        <div className="max-w-xl mx-auto px-4 sm:px-6 pt-12">
+          <div className="rounded-[20px] bg-white ring-1 ring-black/[0.05] px-6 py-12 text-center">
+            <LuCircleAlert className="w-12 h-12 mx-auto text-[#aeaeb2]" strokeWidth={1.6} />
+            <p className="mt-4 text-[20px] font-semibold text-[#1d1d1f]">{t('citizen:simple.notFound')}</p>
+            <p className="mt-1 text-[17px] text-[#6e6e73]">{t('citizen:simple.notFoundHint')}</p>
+            <button type="button" onClick={() => navigate(-1)}
+              className="mt-6 h-14 px-7 rounded-[14px] bg-[#0071e3] text-white text-[18px] font-semibold">
+              {t('citizen:simple.goBack')}
+            </button>
+          </div>
         </div>
       </div>
     )
   }
 
-  const activeComplaint = translatedComplaint || complaint
-  const activeLang = i18n.resolvedLanguage || i18n.language
-  const statusKey = (activeComplaint.status || 'pending').toLowerCase()
-  const statusInfo = STATUS_CONFIG[statusKey] || {
-    label: (activeComplaint.status || t('admin:status.pending')).toUpperCase(),
-    bg: 'bg-neutral-100 text-neutral-800 border-neutral-300',
-  }
+  const c = translatedComplaint || complaint
+  const lang = i18n.resolvedLanguage || i18n.language
+  const status = normalizeStatus(c.status)
+  const style = statusStyle(c.status)
+  const cat = reportCategory(c)
+  const meta = categoryMeta(cat)
+  const catLabel = meta ? t(`complaint:flow.cat.${cat}`) : cat ? getCategoryLabel(cat, t) : ''
+  const address = reportAddress(c)
+  const coords = reportCoords(c)
+  const createdAt = formatLocalizedDateTime(c.createdAt, lang)
+  const voteTotal = c.votes ?? c.vote_count ?? 0
+  const voted = !!c.userVoted
+  const tier = getPriorityTier(c, t)
+  const mapsHref = coords
+    ? `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`
+    : address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : null
 
-  const createdAtFormatted = formatLocalizedDateTime(activeComplaint.createdAt, activeLang) || t('citizen:complaintDetail.undated')
-  const voteTotal = activeComplaint.votes ?? activeComplaint.vote_count ?? 0
+  const timeline = [
+    { status: t('citizen:simple.reportReceived'), updatedAt: c.createdAt },
+    ...translatedProgress,
+  ]
+
+  const scoreRows = [
+    [t('citizen:complaintDetail.infraImpact'), normalizePriorityScore(c.location_sensitivity_score), '/ 100'],
+    [t('citizen:complaintDetail.modelConfidence'), normalizePriorityScore(c.ai_confidence_score), '%'],
+    [t('citizen:complaintDetail.severityUrgency'), normalizePriorityScore(c.emotion_score), '/ 100'],
+  ].filter(([, v]) => v !== null)
+  const ai = c.aiAnalysis
+  const aiSummary = translatedAiAnalysis?.summary || ai?.summary
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 p-4 sm:p-6 lg:p-8 pb-12" data-tour="complaint-detail">
-      {/* Navigation header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black pb-3">
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-neutral-700 hover:text-black"
-        >
-          <HiArrowLeft className="w-4 h-4" />
-          <span>{t('citizen:complaintDetail.backToLedger')}</span>
-        </button>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleShare}
-            className="px-3 py-1.5 border border-neutral-300 font-mono text-xs text-neutral-700 hover:border-black flex items-center gap-1.5"
-          >
-            <HiShare className="w-3.5 h-3.5" />
-            <span>{t('citizen:complaintDetail.share')}</span>
-          </button>
-          <button
-            onClick={handleVote}
-            disabled={voting}
-            className="px-4 py-1.5 bg-black text-white font-mono text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 flex items-center gap-1.5 disabled:opacity-50"
-          >
-            <HiThumbUp className="w-3.5 h-3.5" />
-            <span>{activeComplaint.userVoted ? t('citizen:complaintDetail.concurred') : t('citizen:complaintDetail.concur')} ({voteTotal})</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Incident Dossier */}
-      <div className="border border-neutral-200 bg-white">
-        {/* Status header banner */}
-        <div className="p-4 sm:p-6 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-50">
-          <div className="min-w-0">
-            <div className="font-mono text-xs text-neutral-500 uppercase tracking-widest mb-1 break-all">
-              {t('citizen:complaintDetail.recordId', { id })}
-            </div>
-            <h1 className="font-serif text-xl sm:text-2xl font-bold text-neutral-900 leading-tight">
-              {activeComplaint.title || activeComplaint.complaintTitle || t('citizen:complaintDetail.defaultTitle')}
-            </h1>
-          </div>
-          <div className="flex-shrink-0 self-start sm:self-center flex items-center gap-2">
-            <span className={`px-3 py-1 border font-mono text-xs tracking-wider uppercase font-bold inline-block ${statusInfo.bg}`}>
-              {statusInfo.label}
-            </span>
-            {statusKey === 'resolved' && (
-              <button
-                onClick={handleReopen}
-                disabled={reopening}
-                className="px-3 py-1 border border-black bg-white text-black hover:bg-neutral-100 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-50"
-              >
-                {reopening ? t('citizen:complaintDetail.reopening') : t('citizen:complaintDetail.reopen')}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Metadata row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 border-b border-neutral-200 gap-px bg-neutral-200 font-mono text-xs">
-          <div className="p-4 bg-white">
-            <span className="text-neutral-500 uppercase tracking-wider block text-[10px] mb-1">
-              {t('citizen:complaintDetail.registeredBy')}
-            </span>
-            <span className="font-bold text-neutral-900 uppercase truncate block">
-              {activeComplaint.citizenName || activeComplaint.users?.full_name || activeComplaint.user?.full_name || activeComplaint.user_name || t('citizen:feed.verifiedCitizen')}
-            </span>
-          </div>
-          <div className="p-4 bg-white">
-            <span className="text-neutral-500 uppercase tracking-wider block text-[10px] mb-1">
-              {t('citizen:complaintDetail.category')}
-            </span>
-            <span className="font-bold text-neutral-900 uppercase">
-              {(activeComplaint.category || activeComplaint.issueType)
-                ? getCategoryLabel(activeComplaint.category || activeComplaint.issueType, t)
-                : t('citizen:complaintDetail.unassigned')}
-            </span>
-          </div>
-          <div className="p-4 bg-white">
-            <span className="text-neutral-500 uppercase tracking-wider block text-[10px] mb-1">
-              {t('citizen:complaintDetail.severityLevel')}
-            </span>
-            <span className="font-bold text-neutral-900 uppercase">
-              {t(`common:priority.${(activeComplaint.priority || 'medium').toLowerCase()}`, activeComplaint.priority || 'MEDIUM')}
-            </span>
-          </div>
-          <div className="p-4 bg-white">
-            <span className="text-neutral-500 uppercase tracking-wider block text-[10px] mb-1">
-              {t('citizen:complaintDetail.priorityScore')}
-            </span>
-            {(() => {
-              const pTier = getPriorityTier(activeComplaint, t)
-              return (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-neutral-900 text-sm">
-                    {pTier.displayScore !== '—' ? `${pTier.displayScore} / 100` : t('common:priority.na')}
-                  </span>
-                  {pTier.score !== null && (
-                    <span className={`px-1.5 py-0.5 text-[9px] uppercase tracking-wider font-semibold ${pTier.badgeClass}`}>
-                      {pTier.label}
-                    </span>
-                  )}
-                </div>
-              )
-            })()}
-          </div>
-          <div className="p-4 bg-white sm:col-span-2 md:col-span-1">
-            <span className="text-neutral-500 uppercase tracking-wider block text-[10px] mb-1">
-              {t('citizen:complaintDetail.recordTimestamp')}
-            </span>
-            <span className="font-bold text-neutral-900">{createdAtFormatted}</span>
-          </div>
-        </div>
-
-        {/* Location & description section */}
-        <div className="p-4 sm:p-6 space-y-6">
-          {/* Location details */}
-          <div className="border border-neutral-200 p-4 bg-neutral-50 flex items-start gap-3">
-            <HiLocationMarker className="w-5 h-5 text-neutral-700 flex-shrink-0 mt-0.5" />
-            <div className="font-mono text-xs">
-              <span className="text-neutral-500 uppercase tracking-wider block mb-0.5">
-                {t('citizen:complaintDetail.geoReference')}
-              </span>
-              <span className="font-semibold text-neutral-900">
-                {(typeof activeComplaint.location === 'string' ? activeComplaint.location : activeComplaint.location?.address) || activeComplaint.location_address || t('citizen:complaintDetail.noAddress')}
-              </span>
-              {(activeComplaint.location?.lat ?? activeComplaint.location?.latitude) != null &&
-                (activeComplaint.location?.lng ?? activeComplaint.location?.longitude) != null && (
-                  <span className="text-neutral-500 block mt-1">
-                    {t('citizen:complaintDetail.gps', {
-                      lat: activeComplaint.location.lat ?? activeComplaint.location.latitude,
-                      lon: activeComplaint.location.lng ?? activeComplaint.location.longitude,
-                    })}
-                  </span>
-                )}
-            </div>
+    <MotionConfig reducedMotion="user">
+      <div className="cz-flow bg-[#f5f5f7] min-h-full" data-tour="complaint-detail">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4 md:pt-8 pb-10 space-y-4">
+          {/* Top bar */}
+          <div className="flex items-center justify-between">
+            <button type="button" onClick={() => navigate(-1)}
+              className="h-11 pl-2 pr-4 -ml-2 rounded-[9999px] flex items-center gap-1 text-[17px] font-medium text-[#0071e3] hover:bg-[#0071e3]/[0.08]
+                focus:outline-none focus-visible:ring-4 focus-visible:ring-[#0071e3]/30">
+              <LuChevronLeft className="w-6 h-6" /> {t('citizen:simple.back')}
+            </button>
+            <button type="button" onClick={handleShare} aria-label={t('citizen:simple.share')} title={t('citizen:simple.share')}
+              className="w-11 h-11 rounded-[9999px] flex items-center justify-center text-[#0071e3] hover:bg-[#0071e3]/[0.08]
+                focus:outline-none focus-visible:ring-4 focus-visible:ring-[#0071e3]/30">
+              <LuShare className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Text narrative */}
-          <div>
-            <span className="font-mono text-xs uppercase tracking-wider text-neutral-500 block mb-2">
-              {t('citizen:complaintDetail.statementHeader')}
-            </span>
-            <div className="border border-neutral-200 p-5 font-sans text-sm leading-relaxed text-neutral-800 bg-white">
-              {activeComplaint.description}
-            </div>
-          </div>
-
-          {/* Photographic Evidence */}
-          {activeComplaint.imageUrl && (
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="font-mono text-xs uppercase tracking-wider text-neutral-500">
-                  {t('citizen:complaintDetail.photoEvidence')}
+          {/* Summary card */}
+          <section className="rounded-[20px] bg-white ring-1 ring-black/[0.05] overflow-hidden">
+            <div className="h-[5px]" style={{ background: style.accent }} aria-hidden />
+            <div className="px-5 sm:px-6 pt-5 pb-6">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[15px] text-[#6e6e73]">#{shortId(c)}</span>
+                <span className="text-[14px] font-bold uppercase tracking-[0.05em]" style={{ color: style.color }}>
+                  {t(`citizen:simple.status.${status}`)}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAiExplainModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-neutral-900 text-white hover:bg-neutral-800 border border-black font-mono text-[11px] uppercase tracking-wider font-bold transition-colors cursor-pointer"
-                >
-                  <HiSparkles className="w-3.5 h-3.5 text-neutral-300" />
-                  {t('citizen:complaintDetail.explainAi')}
+              </div>
+              <h1 className="mt-2 text-[26px] sm:text-[30px] font-bold leading-tight tracking-[-0.02em] text-[#1d1d1f]">
+                {c.title || c.complaintTitle || t('citizen:simple.untitled')}
+              </h1>
+              {catLabel && <p className="mt-1 text-[17px] text-[#6e6e73]">{catLabel}</p>}
+
+              <p className="mt-4 flex items-start gap-2 text-[17px] text-[#1d1d1f]">
+                <LuMapPin className="w-5 h-5 mt-[3px] flex-shrink-0 text-[#ff3b30]" aria-hidden />
+                <span>{address || t('citizen:simple.noAddress')}</span>
+              </p>
+
+              {coords && (
+                <div className="mt-3 h-44 sm:h-52 rounded-[14px] overflow-hidden ring-1 ring-black/[0.06] relative z-0">
+                  <MapContainer
+                    center={[coords.lat, coords.lng]}
+                    zoom={16}
+                    zoomControl={false}
+                    dragging={false}
+                    scrollWheelZoom={false}
+                    doubleClickZoom={false}
+                    touchZoom={false}
+                    keyboard={false}
+                    attributionControl={false}
+                    style={{ height: '100%', width: '100%' }}
+                  >
+                    <TileLayer url={TILE_URL} />
+                    <CircleMarker center={[coords.lat, coords.lng]} radius={11}
+                      pathOptions={{ fillColor: '#ff3b30', color: '#ffffff', weight: 3, fillOpacity: 1 }} />
+                  </MapContainer>
+                </div>
+              )}
+              {mapsHref && (
+                <a href={mapsHref} target="_blank" rel="noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 text-[16px] font-medium text-[#0071e3] hover:underline">
+                  {t('citizen:simple.openInMaps')} <LuExternalLink className="w-4 h-4" />
+                </a>
+              )}
+
+              {createdAt && (
+                <p className="mt-4 text-[16px] text-[#6e6e73]">{t('citizen:simple.reportedOn', { date: createdAt })}</p>
+              )}
+
+              {/* Actions */}
+              <div className="mt-5 flex flex-col sm:flex-row gap-3">
+                <button type="button" onClick={handleVote} disabled={voting} aria-pressed={voted}
+                  className={`w-full sm:flex-1 h-14 flex-shrink-0 rounded-[14px] text-[18px] font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60
+                    focus:outline-none focus-visible:ring-4 focus-visible:ring-[#0071e3]/35
+                    ${voted ? 'bg-[#0071e3] text-white' : 'bg-white text-[#0071e3] ring-2 ring-[#0071e3] hover:bg-[#0071e3]/[0.06]'}`}>
+                  {voted ? <LuCheck className="w-5 h-5" strokeWidth={2.6} /> : <LuThumbsUp className="w-5 h-5" />}
+                  {voted ? t('citizen:simple.supported') : t('citizen:simple.support')}
+                  <span className={voted ? 'text-white/80' : 'text-[#0071e3]/70'}>· {voteTotal}</span>
                 </button>
-              </div>
-              <div className="border border-neutral-200 bg-neutral-950 p-2 max-w-xl">
-                <img
-                  src={activeComplaint.imageUrl}
-                  alt={t('citizen:complaintDetail.photoEvidence')}
-                  className="w-full h-56 sm:h-72 object-contain"
-                  onError={e => { e.target.style.display = 'none' }}
-                />
+                {status === 'resolved' && (
+                  <button type="button" onClick={handleReopen} disabled={reopening}
+                    className="w-full sm:w-auto h-14 flex-shrink-0 px-6 rounded-[14px] bg-[#f5f5f7] text-[#1d1d1f] text-[18px] font-semibold flex items-center justify-center gap-2 hover:bg-[#e8e8ed] disabled:opacity-60">
+                    <LuRotateCcw className="w-5 h-5" /> {t('citizen:simple.reopen')}
+                  </button>
+                )}
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </section>
 
-      {/* Geometry Estimation */}
-      <GeometryEstimateCard
-        complaint={activeComplaint}
-        onGeometryUpdated={(updatedGeom) => {
-          setComplaint(prev => ({ ...prev, ...updatedGeom }))
-        }}
-      />
-
-      {/* AI Verification & Authenticity Analysis */}
-      {activeComplaint.aiAnalysis && (
-        <div className="border border-neutral-200 bg-white p-4 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2 border-b border-neutral-200 pb-3">
-            <HiShieldCheck className="w-5 h-5 text-neutral-800" />
-            <h3 className="font-serif text-base font-bold uppercase tracking-wide text-neutral-900">
-              {t('citizen:complaintDetail.neuralAnalysisTitle')}
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-            {(translatedAiAnalysis?.sentiment || activeComplaint.aiAnalysis.sentiment) && (
-              <div className="border border-neutral-200 p-3 bg-neutral-50">
-                <span className="text-neutral-500 block text-[10px] uppercase">{t('citizen:complaintDetail.sentiment')}</span>
-                <span className="font-bold text-neutral-900 uppercase">
-                  {translatedAiAnalysis?.sentiment || activeComplaint.aiAnalysis.sentiment}
-                </span>
-              </div>
-            )}
-            {(translatedAiAnalysis?.urgency || activeComplaint.aiAnalysis.urgency) && (
-              <div className="border border-neutral-200 p-3 bg-neutral-50">
-                <span className="text-neutral-500 block text-[10px] uppercase">{t('citizen:complaintDetail.urgencyRating')}</span>
-                <span className="font-bold text-neutral-900 uppercase">
-                  {translatedAiAnalysis?.urgency || activeComplaint.aiAnalysis.urgency}
-                </span>
-              </div>
-            )}
-            {activeComplaint.aiAnalysis.category && (
-              <div className="border border-neutral-200 p-3 bg-neutral-50">
-                <span className="text-neutral-500 block text-[10px] uppercase">{t('citizen:complaintDetail.detectedClass')}</span>
-                <span className="font-bold text-neutral-900 uppercase">
-                  {getCategoryLabel(activeComplaint.aiAnalysis.category, t)}
-                </span>
-              </div>
-            )}
-            {activeComplaint.aiAnalysis.isValid !== undefined && (
-              <div className="border border-neutral-200 p-3 bg-neutral-50">
-                <span className="text-neutral-500 block text-[10px] uppercase">{t('citizen:complaintDetail.corroborated')}</span>
-                <span className={`font-bold uppercase ${activeComplaint.aiAnalysis.isValid ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {activeComplaint.aiAnalysis.isValid ? t('citizen:complaintDetail.affirmative') : t('citizen:complaintDetail.suspicious')}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {(translatedAiAnalysis?.summary || activeComplaint.aiAnalysis.summary) && (
-            <div className="border border-neutral-200 bg-neutral-50 p-4 font-mono text-xs text-neutral-700 leading-relaxed">
-              <span className="font-bold text-black uppercase block mb-1">{t('citizen:complaintDetail.synthesis')}</span>
-              {translatedAiAnalysis?.summary || activeComplaint.aiAnalysis.summary}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Progress Lifecycle Timeline */}
-      <div className="border border-neutral-200 bg-white p-4 sm:p-6 space-y-4">
-        <h3 className="font-serif text-base font-bold uppercase tracking-wide text-neutral-900 border-b border-neutral-200 pb-3">
-          {t('citizen:complaintDetail.timelineTitle')}
-        </h3>
-
-        {translatedProgress.length > 0 ? (
-          <div className="space-y-4 pt-2">
-            {translatedProgress.map((stage, idx) => (
-              <div key={idx} className="flex gap-4">
-                <div className="flex flex-col items-center">
-                  <div className="w-3.5 h-3.5 border-2 border-black bg-neutral-900 flex-shrink-0" />
-                  {idx < translatedProgress.length - 1 && (
-                    <div className="w-0.5 flex-1 bg-neutral-200 my-1" />
-                  )}
+          {/* Photo + description */}
+          {(c.imageUrl || c.description) && (
+            <section className="rounded-[20px] bg-white ring-1 ring-black/[0.05] px-5 sm:px-6 py-5">
+              {c.imageUrl && (
+                <>
+                  <img src={c.imageUrl} alt={t('citizen:simple.photo')} loading="lazy"
+                    className="w-full max-h-[420px] object-cover rounded-[14px] bg-[#e8e8ed]"
+                    onError={e => { e.currentTarget.style.display = 'none' }} />
+                  <button type="button" onClick={() => setShowAiExplainModal(true)}
+                    className="mt-2 inline-flex items-center gap-1.5 text-[16px] font-medium text-[#0071e3] hover:underline">
+                    <LuSparkles className="w-4 h-4" /> {t('citizen:simple.explainPhoto')}
+                  </button>
+                </>
+              )}
+              {c.description && (
+                <div className={c.imageUrl ? 'mt-5' : ''}>
+                  <h2 className="text-[20px] font-bold text-[#1d1d1f]">{t('citizen:simple.description')}</h2>
+                  <p className="mt-2 text-[17px] leading-relaxed text-[#1d1d1f] whitespace-pre-line">{c.description}</p>
                 </div>
-                <div className="pb-4 font-mono text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold uppercase text-neutral-900 tracking-wider">
-                      {stage.status}
+              )}
+            </section>
+          )}
+
+          {/* Updates timeline */}
+          <section className="rounded-[20px] bg-white ring-1 ring-black/[0.05] px-5 sm:px-6 py-5">
+            <h2 className="text-[20px] font-bold text-[#1d1d1f]">{t('citizen:simple.updates')}</h2>
+            <ol className="mt-4">
+              {timeline.map((item, idx) => {
+                const last = idx === timeline.length - 1
+                const when = formatLocalizedDateTime(item.updatedAt, lang)
+                return (
+                  <li key={idx} className="flex gap-4">
+                    <span className="flex flex-col items-center">
+                      <span className={`w-4 h-4 mt-1 rounded-[9999px] flex-shrink-0 bg-[#0071e3] ${last ? 'ring-4 ring-[#0071e3]/20' : ''}`} />
+                      {!last && <span className="w-[2px] flex-1 bg-[#d2d2d7] my-1" />}
                     </span>
-                    {formatLocalizedDateTime(stage.updatedAt, activeLang) && (
-                      <span className="text-neutral-400 text-[11px]">
-                        [{formatLocalizedDateTime(stage.updatedAt, activeLang)}]
-                      </span>
-                    )}
-                  </div>
-                  {stage.note && (
-                    <p className="text-neutral-600 font-sans text-xs mt-1 leading-relaxed">
-                      {stage.note}
-                    </p>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="font-mono text-xs text-neutral-500 py-4">
-            {t('citizen:complaintDetail.timelineEmpty')}
-          </div>
-        )}
+                    <span className={`min-w-0 ${last ? '' : 'pb-5'}`}>
+                      <span className="block text-[17px] font-semibold text-[#1d1d1f]">{prettyStatus(item.status)}</span>
+                      {when && <span className="block text-[15px] text-[#6e6e73]">{when}</span>}
+                      {item.note && <span className="block mt-1 text-[16px] leading-relaxed text-[#424245]">{item.note}</span>}
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+            {translatedProgress.length === 0 && (
+              <p className="mt-3 text-[16px] text-[#6e6e73]">{t('citizen:simple.updatesEmpty')}</p>
+            )}
+          </section>
+
+          {/* More details (technical) */}
+          <details className="group rounded-[20px] bg-white ring-1 ring-black/[0.05] overflow-hidden">
+            <summary className="list-none cursor-pointer px-5 sm:px-6 h-16 flex items-center justify-between text-[18px] font-semibold text-[#1d1d1f]
+              focus:outline-none focus-visible:bg-[#f5f5f7] [&::-webkit-details-marker]:hidden">
+              {t('citizen:simple.moreDetails')}
+              <LuChevronDown className="w-5 h-5 text-[#86868b] transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="px-5 sm:px-6 pb-6 space-y-5">
+              <dl className="divide-y divide-black/[0.06] text-[16px]">
+                <Row label={t('citizen:simple.priority')}
+                  value={tier.score !== null ? `${tier.label} · ${tier.displayScore} / 100` : t('common:priority.na')} />
+                <Row label={t('citizen:simple.supporters')} value={String(voteTotal)} />
+                {scoreRows.map(([label, v, unit]) => <Row key={label} label={label} value={`${v} ${unit}`} />)}
+                {ai?.isValid !== undefined && (
+                  <Row label={t('citizen:simple.photoCheck')}
+                    value={ai.isValid ? t('citizen:simple.photoOk') : t('citizen:simple.photoDoubt')} />
+                )}
+              </dl>
+              {aiSummary && <p className="text-[16px] leading-relaxed text-[#424245]">{aiSummary}</p>}
+              <GeometryEstimateCard
+                complaint={c}
+                onGeometryUpdated={(updatedGeom) => setComplaint(prev => ({ ...prev, ...updatedGeom }))}
+              />
+            </div>
+          </details>
+        </div>
+
+        <ExplainAiModal
+          isOpen={showAiExplainModal}
+          onClose={() => setShowAiExplainModal(false)}
+          imageUrl={c.imageUrl}
+          title={c.title || c.complaintTitle}
+          category={c.category || c.issueType}
+        />
       </div>
+    </MotionConfig>
+  )
+}
 
-      {/* Priority Engine Diagnostic Breakdown */}
-      {(activeComplaint.location_sensitivity_score != null ||
-        activeComplaint.ai_confidence_score != null ||
-        activeComplaint.emotion_score != null) && (
-          <div className="border border-neutral-200 bg-white p-4 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
-              <div className="flex items-center gap-2 font-serif font-bold text-sm uppercase text-neutral-900">
-                <HiChartBar className="w-5 h-5 text-neutral-800" />
-                <span>{t('citizen:complaintDetail.priorityVectorTitle')}</span>
-              </div>
-              <span className="font-mono text-[10px] uppercase text-neutral-500">
-                {t('citizen:complaintDetail.ahpWeighting')}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
-              {normalizePriorityScore(activeComplaint.location_sensitivity_score) !== null && (
-                <div className="border border-neutral-200 p-3 bg-neutral-50">
-                  <span className="text-[10px] text-neutral-500 uppercase block">{t('citizen:complaintDetail.infraImpact')}</span>
-                  <span className="font-bold text-neutral-900 text-sm">
-                    {normalizePriorityScore(activeComplaint.location_sensitivity_score)} / 100
-                  </span>
-                  <span className="text-[10px] text-neutral-400 block mt-0.5">{t('citizen:complaintDetail.emergencyRoutes')}</span>
-                </div>
-              )}
-              {normalizePriorityScore(activeComplaint.ai_confidence_score) !== null && (
-                <div className="border border-neutral-200 p-3 bg-neutral-50">
-                  <span className="text-[10px] text-neutral-500 uppercase block">{t('citizen:complaintDetail.modelConfidence')}</span>
-                  <span className="font-bold text-neutral-900 text-sm">
-                    {normalizePriorityScore(activeComplaint.ai_confidence_score)}%
-                  </span>
-                  <span className="text-[10px] text-neutral-400 block mt-0.5">{t('citizen:complaintDetail.visualVerification')}</span>
-                </div>
-              )}
-              {normalizePriorityScore(activeComplaint.emotion_score) !== null && (
-                <div className="border border-neutral-200 p-3 bg-neutral-50">
-                  <span className="text-[10px] text-neutral-500 uppercase block">{t('citizen:complaintDetail.severityUrgency')}</span>
-                  <span className="font-bold text-neutral-900 text-sm">
-                    {normalizePriorityScore(activeComplaint.emotion_score)} / 100
-                  </span>
-                  <span className="text-[10px] text-neutral-400 block mt-0.5">{t('citizen:complaintDetail.sentimentModel')}</span>
-                </div>
-              )}
-              <div className="border border-neutral-200 p-3 bg-neutral-50">
-                <span className="text-[10px] text-neutral-500 uppercase block">{t('citizen:complaintDetail.communityVotes')}</span>
-                <span className="font-bold text-neutral-900 text-sm">
-                  {t('citizen:complaintDetail.votesCount', { count: voteTotal })}
-                </span>
-                <span className="text-[10px] text-neutral-400 block mt-0.5">{t('citizen:complaintDetail.crowdVerification')}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-      {/* Explain AI Modal (SAM-3 Vision Diagnostics) */}
-      <ExplainAiModal
-        isOpen={showAiExplainModal}
-        onClose={() => setShowAiExplainModal(false)}
-        imageUrl={activeComplaint.imageUrl}
-        title={activeComplaint.title || activeComplaint.complaintTitle}
-        category={activeComplaint.category || activeComplaint.issueType}
-      />
+function Row({ label, value }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <dt className="text-[#6e6e73]">{label}</dt>
+      <dd className="font-medium text-[#1d1d1f] text-right">{value}</dd>
     </div>
   )
+}
+
+// "STATUS_CHANGE" / "in_progress" -> "Status change" / "In progress"
+function prettyStatus(s) {
+  const str = String(s || '').trim()
+  if (!str) return ''
+  if (/[a-z]/.test(str) && !str.includes('_')) return str
+  const words = str.replace(/[_-]+/g, ' ').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
