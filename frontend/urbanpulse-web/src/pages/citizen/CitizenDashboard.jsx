@@ -1,14 +1,19 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { motion, MotionConfig } from 'framer-motion'
+import { LuPlus, LuMapPinned, LuNewspaper, LuFileText, LuMessageCircle, LuChevronRight, LuClock, LuCircleCheck, LuLayers } from 'react-icons/lu'
 import { useAuth } from '../../context/AuthContext'
 import { makeApiCall, apiClient } from '../../services/api'
 import { useTranslatedText } from '../../context/TranslationContext'
-import {
-  HiPlusCircle, HiNewspaper, HiMap, HiDocumentReport,
-  HiChat, HiStar, HiChartBar, HiClock, HiCheckCircle, HiGlobeAlt, HiArrowRight
-} from 'react-icons/hi'
+import '../../components/submit/submitFlow.css'
 
+const spring = { type: 'spring', stiffness: 300, damping: 28 }
+
+/**
+ * Citizen Home: one clear call to action, a glance at your reports, and a
+ * short list of places to go. Everything else lives under "More".
+ */
 export default function CitizenDashboard() {
   const { t } = useTranslation(['citizen', 'common'])
   const { user } = useAuth()
@@ -16,90 +21,120 @@ export default function CitizenDashboard() {
   const [stats, setStats] = useState({ pending: 0, resolved: 0, total: 0 })
   const [statsLoading, setStatsLoading] = useState(true)
 
-  const actions = [
-    { icon: HiPlusCircle, label: t('common:nav.citizen.newReport'), sub: t('citizen:dashboard.actions.newReport.sub'), to: '/citizen/submit' },
-    { icon: HiNewspaper, label: t('common:nav.citizen.feed'), sub: t('citizen:dashboard.actions.feed.sub'), to: '/citizen/feed' },
-    { icon: HiMap, label: t('common:nav.citizen.map'), sub: t('citizen:dashboard.actions.map.sub'), to: '/citizen/map' },
-    { icon: HiDocumentReport, label: t('common:nav.citizen.reports'), sub: t('citizen:dashboard.actions.reports.sub'), to: '/citizen/reports' },
-    { icon: HiChat, label: t('common:nav.citizen.chatbot'), sub: t('citizen:dashboard.actions.chatbot.sub'), to: '/citizen/chatbot' },
-    { icon: HiStar, label: t('common:nav.citizen.feedback'), sub: t('citizen:dashboard.actions.feedback.sub'), to: '/citizen/feedback' },
-    { icon: HiChartBar, label: t('common:nav.citizen.transparency'), sub: t('citizen:dashboard.actions.transparency.sub'), to: '/citizen/transparency' },
-  ]
-
   useEffect(() => {
     let isMounted = true
-    const fetchStats = async () => {
-      try {
-        const res = await makeApiCall(apiClient.complaints.personalReports)
+    makeApiCall(apiClient.complaints.personalReports)
+      .then(res => {
         if (isMounted && res.success && res.data?.stats) {
           setStats({
             pending: res.data.stats.pending || 0,
             resolved: res.data.stats.resolved || 0,
-            total: res.data.stats.totalComplaints || 0
+            total: res.data.stats.totalComplaints || 0,
           })
         }
-      } catch (err) {
-        console.error('Failed to fetch stats', err)
-      } finally {
-        if (isMounted) setStatsLoading(false)
-      }
-    }
-    fetchStats()
+      })
+      .catch(err => console.error('Failed to fetch stats', err))
+      .finally(() => { if (isMounted) setStatsLoading(false) })
     return () => { isMounted = false }
   }, [])
 
   const firstName = (user?.fullName || user?.full_name || '').trim().split(/\s+/)[0]
   const translatedFirstName = useTranslatedText(firstName)
+  const name = translatedFirstName || firstName || t('citizen:dashboard.defaultName')
+  const hour = new Date().getHours()
+  const greetingKey = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'
+
+  const statTiles = [
+    { label: t('citizen:home.pending'), value: stats.pending, icon: LuClock, tint: '#ff9f0a' },
+    { label: t('citizen:home.resolved'), value: stats.resolved, icon: LuCircleCheck, tint: '#34c759' },
+    { label: t('citizen:home.total'), value: stats.total, icon: LuLayers, tint: '#5e5ce6' },
+  ]
+  const explore = [
+    { to: '/citizen/map', icon: LuMapPinned, tint: '#34c759', title: t('citizen:home.nearby.title'), sub: t('citizen:home.nearby.sub') },
+    { to: '/citizen/feed', icon: LuNewspaper, tint: '#0071e3', title: t('citizen:home.feed.title'), sub: t('citizen:home.feed.sub') },
+    { to: '/citizen/reports', icon: LuFileText, tint: '#5e5ce6', title: t('citizen:home.reports.title'), sub: t('citizen:home.reports.sub') },
+    { to: '/citizen/chatbot', icon: LuMessageCircle, tint: '#ff9f0a', title: t('citizen:home.assistant.title'), sub: t('citizen:home.assistant.sub') },
+  ]
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto fade-in">
-      {/* ─── Header ─── */}
-      <div className="mb-6 sm:mb-stack-md">
-        <h1 className="text-headline-lg font-epilogue text-on-surface">
-          {t('citizen:dashboard.greeting', { name: translatedFirstName || firstName || t('citizen:dashboard.defaultName') })}
-        </h1>
-        <p className="text-sm sm:text-body-md text-on-surface-variant mt-2">
-          {t('citizen:dashboard.tagline')}
-        </p>
-      </div>
+    <MotionConfig reducedMotion="user">
+      <div className="cz-flow max-w-3xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-10">
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
+          <p className="text-[15px] font-medium text-[#86868b]">{t(`citizen:home.greeting.${greetingKey}`)}</p>
+          <h1 className="text-[34px] sm:text-[40px] leading-tight font-semibold tracking-[-0.03em] text-[#1d1d1f]">{name}</h1>
+        </motion.div>
 
-      {/* ─── Stats Row ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-stack-md">
-        {[
-          { label: t('citizen:dashboard.statPending'), value: stats.pending, icon: HiClock },
-          { label: t('citizen:dashboard.statResolved'), value: stats.resolved, icon: HiCheckCircle },
-          { label: t('citizen:dashboard.statTotalImpact'), value: stats.total, icon: HiGlobeAlt },
-        ].map(s => (
-          <div key={s.label} className="card p-5 sm:p-6">
-            <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
-              <s.icon className="w-5 h-5 text-on-surface flex-shrink-0" />
-              <span className="text-label-sm text-primary-400 text-right">{s.label}</span>
-            </div>
-            <p className="font-epilogue text-3xl sm:text-4xl font-bold text-on-surface">
-              {statsLoading ? '—' : s.value}
-            </p>
+        {/* Hero */}
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ ...spring, delay: 0.05 }}
+          className="relative mt-6 overflow-hidden rounded-[28px] p-6 sm:p-8 text-white bg-gradient-to-br from-[#2997ff] via-[#0071e3] to-[#0050a0] shadow-[0_18px_44px_rgba(0,113,227,0.32)]"
+        >
+          <div className="absolute -right-10 -top-10 w-48 h-48 rounded-[9999px] bg-white/10" aria-hidden />
+          <div className="absolute -right-4 bottom-[-60px] w-40 h-40 rounded-[9999px] bg-white/10" aria-hidden />
+          <div className="relative">
+            <h2 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] leading-tight">{t('citizen:home.heroTitle')}</h2>
+            <p className="mt-1.5 text-[16px] text-white/85">{t('citizen:home.heroBody')}</p>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => navigate('/citizen/submit')}
+              className="mt-6 h-12 px-5 rounded-[9999px] bg-white text-[#0071e3] text-[16px] font-semibold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(0,0,0,0.12)]"
+            >
+              <LuPlus className="w-5 h-5" strokeWidth={2.6} /> {t('common:tabs.report')}
+            </motion.button>
           </div>
-        ))}
-      </div>
+        </motion.div>
 
-      {/* ─── Quick Actions ─── */}
-      <div className="mb-4 sm:mb-6">
-        <h2 className="text-label-sm text-primary-400 mb-3 sm:mb-4">{t('citizen:dashboard.quickActions')}</h2>
+        {/* Your reports */}
+        <h3 className="mt-9 mb-3 text-[20px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">{t('citizen:home.yourReports')}</h3>
+        <div className="grid grid-cols-3 gap-3">
+          {statTiles.map((s, i) => (
+            <motion.button
+              key={s.label}
+              type="button"
+              onClick={() => navigate('/citizen/reports')}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...spring, delay: 0.1 + i * 0.05 }}
+              whileTap={{ scale: 0.97 }}
+              className="text-left rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-[0_4px_18px_rgba(0,0,0,0.04)] p-4"
+            >
+              <s.icon className="w-5 h-5" style={{ color: s.tint }} />
+              <p className="mt-3 text-[28px] font-semibold tracking-[-0.02em] text-[#1d1d1f] tabular-nums leading-none">
+                {statsLoading ? <span className="inline-block w-8 h-7 rounded-[8px] bg-black/[0.06] animate-pulse" /> : s.value}
+              </p>
+              <p className="mt-1.5 text-[13px] text-[#86868b] truncate">{s.label}</p>
+            </motion.button>
+          ))}
+        </div>
+
+        {/* Explore */}
+        <h3 className="mt-9 mb-3 text-[20px] font-semibold tracking-[-0.01em] text-[#1d1d1f]">{t('citizen:home.explore')}</h3>
+        <div className="rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-[0_4px_18px_rgba(0,0,0,0.04)] overflow-hidden divide-y divide-black/[0.06]">
+          {explore.map(({ to, icon: Icon, tint, title, sub }, i) => (
+            <motion.button
+              key={to}
+              type="button"
+              onClick={() => navigate(to)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.15 + i * 0.04 }}
+              className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left hover:bg-black/[0.02] active:bg-black/[0.04] transition-colors"
+            >
+              <span className="w-10 h-10 rounded-[12px] flex items-center justify-center flex-shrink-0" style={{ background: `${tint}1a`, color: tint }}>
+                <Icon className="w-5 h-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-medium text-[#1d1d1f]">{title}</span>
+                <span className="block text-[13px] text-[#86868b] truncate">{sub}</span>
+              </span>
+              <LuChevronRight className="w-4 h-4 text-[#c7c7cc] flex-shrink-0" />
+            </motion.button>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {actions.map(({ icon: Icon, label, sub, to }) => (
-          <button
-            key={to + label}
-            onClick={() => navigate(to)}
-            className="card text-left hover:bg-surface-container-low transition-colors group p-5"
-          >
-            <Icon className="w-6 h-6 text-on-surface mb-4" />
-            <p className="font-semibold text-sm text-on-surface leading-tight mb-1">{label}</p>
-            <p className="text-xs text-on-surface-variant leading-tight">{sub}</p>
-            <HiArrowRight className="w-4 h-4 text-primary-300 mt-3 group-hover:text-on-surface transition-colors" />
-          </button>
-        ))}
-      </div>
-    </div>
+    </MotionConfig>
   )
 }

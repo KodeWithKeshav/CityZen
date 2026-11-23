@@ -134,5 +134,28 @@
       "label": "Dyslexia-Friendly Font",
       "desc": "Switch to Atkinson Hyperlegible, a font designed for readability."
     }
+  },
+  "tabs": {
+    "home": "Home",
+    "feed": "Feed",
+    "map": "Map",
+    "reports": "My Reports",
+    "report": "Report an issue",
+    "more": "More",
+    "assistant": "Assistant",
+    "transparency": "Transparency",
+    "feedback": "Feedback",
+    "settings": "Settings",
+    "language": "Language",
+    "signOut": "Sign out",
+    "close": "Close"
+  },
+  "onboarding": {
+    "language": {
+      "title": "Choose your language",
+      "subtitle": "CityZen will use this language everywhere.",
+      "continue": "Continue",
+      "later": "You can change this anytime from More or Settings."
+    }
   }
 }

@@ -42,7 +42,7 @@ export default function Login() {
         if (userType === 'admin') {
           navigate('/admin/dashboard', { replace: true })
         } else {
-          navigate('/citizen/feed', { replace: true })
+          navigate('/citizen/dashboard', { replace: true })
         }
       } else {
         toast.error(res?.message || t('login.loginFailed'))

@@ -47,7 +47,7 @@ export default function FloatingChat() {
               exit={{ opacity: 0, y: 16, scale: 0.96 }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               style={{ transformOrigin: 'bottom right' }}
-              className="fixed z-50 bottom-[84px] right-3 left-3 sm:left-auto sm:right-5 sm:w-[390px] h-[min(620px,calc(100dvh-7rem))]
+              className="fixed z-50 bottom-[calc(160px+env(safe-area-inset-bottom))] md:bottom-[84px] right-3 left-3 sm:left-auto sm:right-5 sm:w-[390px] h-[min(620px,calc(100dvh-13rem))] md:h-[min(620px,calc(100dvh-7rem))]
                 flex flex-col rounded-[28px] overflow-hidden bg-white/90 backdrop-blur-2xl
                 shadow-[0_24px_80px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.05)]"
               role="dialog"
@@ -90,7 +90,7 @@ export default function FloatingChat() {
           whileTap={{ scale: 0.92 }}
           transition={{ type: 'spring', stiffness: 400, damping: 22 }}
           aria-label={t('assistant.title')}
-          className="fixed z-50 bottom-4 right-4 sm:bottom-5 sm:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center
+          className="fixed z-50 bottom-[calc(92px+env(safe-area-inset-bottom))] right-4 md:bottom-5 md:right-5 w-14 h-14 rounded-[9999px] text-white flex items-center justify-center
             bg-[#1d1d1f] hover:bg-black shadow-[0_10px_30px_rgba(0,0,0,0.28)]"
         >
           <AnimatePresence mode="wait" initial={false}>

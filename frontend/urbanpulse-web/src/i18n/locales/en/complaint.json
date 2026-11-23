@@ -237,6 +237,7 @@
       }
     },
     "titleNear": "{{category}} near {{place}}",
-    "submitFailed": "Couldn't send your report. Please try again."
+    "submitFailed": "Couldn't send your report. Please try again.",
+    "close": "Close"
   }
 }

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion'
 import toast from 'react-hot-toast'
-import { LuArrowLeft, LuArrowRight, LuSend } from 'react-icons/lu'
+import { LuArrowLeft, LuArrowRight, LuSend, LuX } from 'react-icons/lu'
 import { makeApiCall, apiClient } from '../../services/api'
 import PhotoStep from '../../components/submit/PhotoStep'
 import DescribeStep from '../../components/submit/DescribeStep'
@@ -324,11 +324,20 @@ export default function SubmitComplaint() {
             <SuccessView result={result} onTrack={() => navigate('/citizen/reports')} onAnother={reportAnother} />
           ) : (
             <>
-              <header className="mb-8">
+              <header className="mb-8 relative">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => navigate('/citizen/dashboard')}
+                  aria-label={t('flow.close')}
+                  className="absolute right-0 top-1 w-9 h-9 rounded-[9999px] bg-black/[0.06] hover:bg-black/[0.1] flex items-center justify-center text-[#6e6e73]"
+                >
+                  <LuX className="w-[18px] h-[18px]" />
+                </motion.button>
                 <motion.h1
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="text-[34px] sm:text-[44px] leading-[1.05] font-semibold tracking-[-0.035em] text-[#1d1d1f]"
+                  className="pr-12 text-[34px] sm:text-[44px] leading-[1.05] font-semibold tracking-[-0.035em] text-[#1d1d1f]"
                 >
                   {t('flow.title')}
                 </motion.h1>

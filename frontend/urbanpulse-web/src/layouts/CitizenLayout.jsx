@@ -1,33 +1,51 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion'
+import {
+  LuHouse, LuNewspaper, LuMap, LuFileText, LuMessageCircle, LuStar, LuChartColumn, LuSettings,
+  LuLogOut, LuSearch, LuPlus, LuEllipsis, LuChevronRight, LuLanguages, LuX,
+} from 'react-icons/lu'
 import { useAuth } from '../context/AuthContext'
 import { useTranslatedText } from '../context/TranslationContext'
-import LanguageSwitcher from '../components/LanguageSwitcher'
-import {
-  HiViewGrid, HiNewspaper, HiMap, HiDocumentReport,
-  HiChat, HiStar, HiChartBar, HiLogout, HiSearch, HiCog,
-  HiBell, HiQuestionMarkCircle, HiPlusCircle, HiMenu, HiX
-} from 'react-icons/hi'
+import { SUPPORTED_LANGUAGES } from '../i18n'
+import LanguageOnboarding from '../components/LanguageOnboarding'
+import { getSavedLanguage, saveLanguage } from '../utils/languagePreference'
+import '../components/submit/submitFlow.css'
+
+const spring = { type: 'spring', stiffness: 420, damping: 34 }
 
 export default function CitizenLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const { t } = useTranslation('common')
+  const location = useLocation()
+  const { t, i18n } = useTranslation('common')
+  const [moreOpen, setMoreOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [showNotifications, setShowNotifications] = useState(false)
+  const [languageChosen, setLanguageChosen] = useState(() => getSavedLanguage(user))
+  const [pickingLanguage, setPickingLanguage] = useState(false)
 
-  const navLinks = [
-    { to: '/citizen/dashboard', label: t('nav.citizen.dashboard'), icon: HiViewGrid },
-    { to: '/citizen/feed', label: t('nav.citizen.feed'), icon: HiNewspaper },
-    { to: '/citizen/map', label: t('nav.citizen.map'), icon: HiMap },
-    { to: '/citizen/reports', label: t('nav.citizen.reports'), icon: HiDocumentReport },
-    { to: '/citizen/chatbot', label: t('nav.citizen.chatbot'), icon: HiChat },
-    { to: '/citizen/feedback', label: t('nav.citizen.feedback'), icon: HiStar },
-    { to: '/citizen/transparency', label: t('nav.citizen.transparency'), icon: HiChartBar },
-    { to: '/citizen/settings', label: t('nav.citizen.settings'), icon: HiCog },
-  ]
+  // Apply this citizen's saved language, and remember later changes.
+  useEffect(() => {
+    if (languageChosen && (i18n.resolvedLanguage || i18n.language) !== languageChosen) {
+      i18n.changeLanguage(languageChosen)
+    }
+  }, [languageChosen, i18n])
+  useEffect(() => {
+    if (!languageChosen) return undefined
+    const onChange = (lng) => saveLanguage(user, (lng || '').split('-')[0])
+    i18n.on('languageChanged', onChange)
+    return () => i18n.off('languageChanged', onChange)
+  }, [languageChosen, user, i18n])
+
+  useEffect(() => { setMoreOpen(false) }, [location.pathname])
+
+  const finishLanguage = (code) => {
+    saveLanguage(user, code)
+    i18n.changeLanguage(code)
+    setLanguageChosen(code)
+    setPickingLanguage(false)
+  }
 
   const handleLogout = () => {
     logout()
@@ -36,9 +54,8 @@ export default function CitizenLayout() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
-    const trimmed = searchQuery.trim()
-    navigate(trimmed ? `/citizen/feed?q=${encodeURIComponent(trimmed)}` : '/citizen/feed')
-    setMobileNavOpen(false)
+    const q = searchQuery.trim()
+    navigate(q ? `/citizen/feed?q=${encodeURIComponent(q)}` : '/citizen/feed')
   }
 
   const rawName = user?.fullName || user?.full_name || user?.name || ''
@@ -48,187 +65,272 @@ export default function CitizenLayout() {
     ? (new Intl.Segmenter().segment(displayName.trim() || 'C')[Symbol.iterator]().next().value?.segment || 'C').toUpperCase()
     : displayName.charAt(0).toUpperCase()
 
-  const sidebarContent = (
-    <>
-      {/* Brand */}
-      <div className="px-5 pt-6 pb-6 flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-2.5 mb-2">
-            <img src="/logo.png" alt="CityZen" className="w-8 h-8 object-contain border border-black/10" />
-            <h1 className="font-epilogue text-lg font-bold tracking-tight text-on-surface leading-none">
-              CITYZEN
-            </h1>
-          </div>
-          <p className="text-label-sm text-primary-400">
-            {t('nav.citizen.portalLabel')}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setMobileNavOpen(false)}
-          aria-label="Close navigation"
-          className="md:hidden p-1 text-primary-400 hover:text-on-surface"
-        >
-          <HiX className="w-5 h-5" />
-        </button>
-      </div>
+  const primary = [
+    { to: '/citizen/dashboard', label: t('tabs.home'), icon: LuHouse },
+    { to: '/citizen/feed', label: t('tabs.feed'), icon: LuNewspaper },
+    { to: '/citizen/map', label: t('tabs.map'), icon: LuMap },
+    { to: '/citizen/reports', label: t('tabs.reports'), icon: LuFileText },
+  ]
+  const secondary = [
+    { to: '/citizen/chatbot', label: t('tabs.assistant'), icon: LuMessageCircle, tint: '#0071e3' },
+    { to: '/citizen/transparency', label: t('tabs.transparency'), icon: LuChartColumn, tint: '#34c759' },
+    { to: '/citizen/feedback', label: t('tabs.feedback'), icon: LuStar, tint: '#ff9f0a' },
+    { to: '/citizen/settings', label: t('tabs.settings'), icon: LuSettings, tint: '#8e8e93' },
+  ]
+  const allPages = [...primary, ...secondary, { to: '/citizen/submit', label: t('tabs.report') }, { to: '/citizen/complaint', label: t('tabs.feed') }]
+  const pageTitle = allPages.find(p => location.pathname.startsWith(p.to))?.label || 'CityZen'
+  const inSubmitFlow = location.pathname.startsWith('/citizen/submit')
+  const currentLanguage = SUPPORTED_LANGUAGES.find(l => l.code === (i18n.resolvedLanguage || i18n.language || 'en').split('-')[0])
 
-      {/* Navigation */}
-      <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
-        {navLinks.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            onClick={() => setMobileNavOpen(false)}
-            className={({ isActive }) =>
-              `sidebar-link ${isActive ? 'active' : ''}`
-            }
-          >
-            <Icon className="w-[18px] h-[18px] flex-shrink-0" />
-            <span>{label}</span>
-          </NavLink>
-        ))}
-      </nav>
-
-      {/* Mobile Language Switcher */}
-      <div className="px-3 pb-3 sm:hidden">
-        <LanguageSwitcher className="w-full" />
-      </div>
-
-      {/* Submit Report CTA */}
-      <div className="px-3 pb-3">
-        <button
-          type="button"
-          onClick={() => { setMobileNavOpen(false); navigate('/citizen/submit') }}
-          className="btn-primary w-full text-xs py-2.5"
-        >
-          <HiPlusCircle className="w-4 h-4" />
-          {t('nav.citizen.newReport')}
-        </button>
-      </div>
-
-      {/* Logout */}
-      <div className="border-t border-black/10 px-3 py-3">
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="sidebar-link w-full text-primary-400 hover:text-civic-error"
-        >
-          <HiLogout className="w-[18px] h-[18px]" />
-          <span>{t('nav.citizen.signOut')}</span>
-        </button>
-      </div>
-    </>
-  )
+  if (!languageChosen || pickingLanguage) {
+    return <LanguageOnboarding onDone={finishLanguage} />
+  }
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-surface-bright overflow-hidden">
-      {/* ─── Desktop Sidebar ─── */}
-      <aside className="hidden md:flex w-[220px] flex-shrink-0 border-r border-black/10 bg-white flex-col">
-        {sidebarContent}
-      </aside>
+    <MotionConfig reducedMotion="user">
+      <div className="flex h-screen h-[100dvh] bg-[#f5f5f7] overflow-hidden">
+        {/* ─── Desktop sidebar ─── */}
+        <aside className="cz-flow hidden md:flex w-[240px] flex-shrink-0 flex-col border-r border-black/[0.06] bg-white/80 backdrop-blur-xl">
+          <div className="px-5 pt-6 pb-5 flex items-center gap-2.5">
+            <span className="w-9 h-9 rounded-[11px] bg-white ring-1 ring-black/[0.06] flex items-center justify-center">
+              <img src="/cityzen-mark.png" alt="" className="w-6 h-6 object-contain" />
+            </span>
+            <span className="text-[19px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">CityZen</span>
+          </div>
 
-      {/* ─── Mobile Sidebar Drawer ─── */}
-      {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-black/40"
-            onClick={() => setMobileNavOpen(false)}
-          />
-          <aside className="relative z-10 w-[260px] max-w-[82vw] bg-white border-r border-black/10 flex flex-col h-full">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+          <div className="px-4 pb-4">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => navigate('/citizen/submit')}
+              className="w-full h-11 rounded-[9999px] bg-[#0071e3] hover:bg-[#0077ed] text-white text-[15px] font-semibold flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(0,113,227,0.28)]"
+            >
+              <LuPlus className="w-[18px] h-[18px]" strokeWidth={2.5} /> {t('tabs.report')}
+            </motion.button>
+          </div>
 
-      {/* ─── Main Area ─── */}
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
-        {/* Top Bar */}
-        <header className="h-14 flex-shrink-0 border-b border-black/10 bg-white flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 md:px-6 relative">
-          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+          <nav className="flex-1 overflow-y-auto px-3 space-y-0.5">
+            {primary.map(link => <SidebarLink key={link.to} {...link} />)}
+            <p className="px-3 pt-5 pb-1.5 text-[12px] font-semibold text-[#86868b]">{t('tabs.more')}</p>
+            {secondary.map(link => <SidebarLink key={link.to} {...link} />)}
+          </nav>
+
+          <div className="p-3 border-t border-black/[0.06]">
             <button
               type="button"
-              onClick={() => { setShowNotifications(false); setMobileNavOpen(true) }}
-              aria-label="Open navigation"
-              className="md:hidden w-8 h-8 flex items-center justify-center border border-black/10 hover:bg-surface-container-high transition-colors flex-shrink-0"
+              onClick={handleLogout}
+              className="w-full h-10 px-3 rounded-[12px] flex items-center gap-3 text-[15px] text-[#6e6e73] hover:bg-black/[0.04] hover:text-[#ff3b30] transition-colors"
             >
-              <HiMenu className="w-4 h-4 text-on-surface" />
+              <LuLogOut className="w-[18px] h-[18px]" /> {t('tabs.signOut')}
             </button>
+          </div>
+        </aside>
 
-            {/* Search */}
-            <form onSubmit={handleSearchSubmit} className="relative w-full max-w-xs min-w-0">
-              <HiSearch className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary-400" />
+        {/* ─── Main ─── */}
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+          {/* Top bar */}
+          <header className="cz-flow h-14 flex-shrink-0 flex items-center gap-3 px-4 md:px-6 border-b border-black/[0.06] bg-white/80 backdrop-blur-xl">
+            {/* Mobile: logo + page title */}
+            <div className="md:hidden flex items-center gap-2.5 min-w-0 flex-1">
+              <img src="/cityzen-mark.png" alt="CityZen" className="w-7 h-7 object-contain flex-shrink-0" />
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.h1
+                  key={pageTitle}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.15 }}
+                  className="text-[17px] font-semibold text-[#1d1d1f] truncate"
+                >
+                  {pageTitle}
+                </motion.h1>
+              </AnimatePresence>
+            </div>
+
+            {/* Desktop: search */}
+            <form onSubmit={handleSearchSubmit} className="hidden md:block relative w-full max-w-sm">
+              <LuSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#86868b]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('nav.search')}
                 aria-label={t('nav.search')}
-                className="w-full border border-black/10 pl-8 sm:pl-10 pr-2 sm:pr-4 py-1.5 sm:py-2 text-xs sm:text-sm text-on-surface placeholder:text-primary-300 focus:outline-none focus:border-black bg-surface-container-low"
+                className="w-full h-9 rounded-[9999px] bg-black/[0.05] pl-10 pr-4 text-[14px] text-[#1d1d1f] placeholder:text-[#86868b] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#0071e3]/40 transition"
               />
             </form>
-          </div>
 
-          {/* Right actions */}
-          <div className="flex items-center gap-1.5 sm:gap-4 flex-shrink-0">
-            <LanguageSwitcher className="hidden sm:block" />
-            <button
-              type="button"
-              onClick={() => setShowNotifications((prev) => !prev)}
-              aria-label="Notifications"
-              className={`w-8 h-8 flex items-center justify-center border border-black/10 hover:bg-surface-container-high transition-colors ${showNotifications ? 'bg-surface-container-high border-black' : ''}`}
-            >
-              <HiBell className="w-4 h-4 text-on-surface" />
-            </button>
-            <button
-              type="button"
-              onClick={() => { setShowNotifications(false); navigate('/citizen/chatbot') }}
-              aria-label={t('nav.citizen.chatbot')}
-              title={t('nav.citizen.chatbot')}
-              className="w-8 h-8 flex items-center justify-center border border-black/10 hover:bg-surface-container-high transition-colors"
-            >
-              <HiQuestionMarkCircle className="w-4 h-4 text-on-surface" />
-            </button>
-            <div
-              title={displayName}
-              className="w-8 h-8 bg-primary-800 flex items-center justify-center text-white text-xs font-bold border border-black/10"
-            >
-              {userInitial}
-            </div>
-          </div>
-
-          {showNotifications && (
-            <div className="absolute right-3 md:right-6 top-14 mt-1 w-[min(18rem,calc(100vw-1.5rem))] bg-white border border-black z-40 p-4 text-xs">
-              <div className="flex items-center justify-between border-b border-black/10 pb-2 mb-3">
-                <span className="text-label-sm text-on-surface">{t('popovers.updatesTitle')}</span>
-                <button
-                  type="button"
-                  onClick={() => setShowNotifications(false)}
-                  aria-label={t('popovers.close')}
-                  className="text-primary-400 hover:text-on-surface"
-                >
-                  <HiX className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <p className="text-on-surface-variant mb-3">
-                {t('popovers.updatesDesc')}
-              </p>
+            <div className="flex items-center gap-2 ml-auto flex-shrink-0">
               <button
                 type="button"
-                onClick={() => { setShowNotifications(false); navigate('/citizen/reports') }}
-                className="btn-secondary w-full py-1.5 text-xs"
+                onClick={() => setPickingLanguage(true)}
+                className="hidden md:flex h-9 px-3.5 rounded-[9999px] items-center gap-2 text-[14px] text-[#1d1d1f] hover:bg-black/[0.05] transition-colors"
               >
-                {t('nav.citizen.reports')}
+                <LuLanguages className="w-4 h-4 text-[#6e6e73]" /> {currentLanguage?.label}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/citizen/settings')}
+                title={displayName}
+                aria-label={t('tabs.settings')}
+                className="w-9 h-9 rounded-[9999px] bg-gradient-to-br from-[#5e5ce6] to-[#0071e3] text-white text-[14px] font-semibold flex items-center justify-center"
+              >
+                {userInitial}
               </button>
             </div>
-          )}
-        </header>
+          </header>
 
-        {/* Content */}
-        <main className="flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
+          <main className={`flex-1 overflow-y-auto ${inSubmitFlow ? '' : 'pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0'}`}>
+            <Outlet />
+          </main>
+        </div>
+
+        {/* ─── Mobile tab bar ─── */}
+        {!inSubmitFlow && (
+          <nav
+            className="cz-flow md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-black/[0.06] bg-white/85 backdrop-blur-2xl backdrop-saturate-150"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+            aria-label="Primary"
+          >
+            <div className="relative h-[64px] grid grid-cols-5 items-center">
+              <TabLink to="/citizen/dashboard" label={t('tabs.home')} icon={LuHouse} />
+              <TabLink to="/citizen/feed" label={t('tabs.feed')} icon={LuNewspaper} />
+              <div className="flex justify-center">
+                <motion.button
+                  type="button"
+                  onClick={() => navigate('/citizen/submit')}
+                  aria-label={t('tabs.report')}
+                  whileTap={{ scale: 0.88 }}
+                  whileHover={{ scale: 1.05 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+                  className="-mt-7 w-[60px] h-[60px] rounded-[9999px] text-white flex items-center justify-center
+                    bg-gradient-to-b from-[#2997ff] to-[#0071e3] ring-[5px] ring-[#f5f5f7]
+                    shadow-[0_10px_24px_rgba(0,113,227,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                >
+                  <LuPlus className="w-7 h-7" strokeWidth={2.6} />
+                </motion.button>
+              </div>
+              <TabLink to="/citizen/map" label={t('tabs.map')} icon={LuMap} />
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                className={`h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${moreOpen ? 'text-[#0071e3]' : 'text-[#8e8e93]'}`}
+              >
+                <LuEllipsis className="w-6 h-6" />
+                {t('tabs.more')}
+              </button>
+            </div>
+          </nav>
+        )}
+
+        {/* ─── More sheet (mobile) ─── */}
+        <AnimatePresence>
+          {moreOpen && (
+            <motion.div className="cz-flow md:hidden fixed inset-0 z-[60] flex items-end" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
+              <motion.div
+                className="absolute inset-0 bg-black/30 backdrop-blur-[4px]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setMoreOpen(false)}
+              />
+              <motion.div
+                className="relative w-full rounded-t-[30px] bg-[#f5f5f7] px-4 pt-3 shadow-[0_-10px_50px_rgba(0,0,0,0.18)]"
+                style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}
+                initial={{ y: '100%' }}
+                animate={{ y: 0 }}
+                exit={{ y: '100%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 36 }}
+                drag="y"
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 0.5 }}
+                onDragEnd={(_, info) => { if (info.offset.y > 100) setMoreOpen(false) }}
+                role="dialog"
+                aria-label={t('tabs.more')}
+              >
+                <div className="w-10 h-1.5 rounded-[9999px] bg-black/15 mx-auto mb-4" />
+                <div className="flex items-center gap-3 px-1 mb-4">
+                  <span className="w-12 h-12 rounded-[9999px] bg-gradient-to-br from-[#5e5ce6] to-[#0071e3] text-white text-[18px] font-semibold flex items-center justify-center">
+                    {userInitial}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[17px] font-semibold text-[#1d1d1f] truncate">{displayName}</p>
+                    {user?.email && <p className="text-[13px] text-[#86868b] truncate">{user.email}</p>}
+                  </div>
+                  <button type="button" onClick={() => setMoreOpen(false)} aria-label={t('tabs.close')}
+                    className="w-8 h-8 rounded-[9999px] bg-black/[0.06] flex items-center justify-center text-[#6e6e73]">
+                    <LuX className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <SheetGroup>
+                  <SheetRow icon={LuFileText} tint="#5e5ce6" label={t('tabs.reports')} onClick={() => navigate('/citizen/reports')} />
+                  {secondary.map(s => <SheetRow key={s.to} icon={s.icon} tint={s.tint} label={s.label} onClick={() => navigate(s.to)} />)}
+                </SheetGroup>
+                <SheetGroup>
+                  <SheetRow icon={LuLanguages} tint="#ff2d55" label={t('tabs.language')} value={currentLanguage?.label}
+                    onClick={() => { setMoreOpen(false); setPickingLanguage(true) }} />
+                </SheetGroup>
+                <SheetGroup>
+                  <button type="button" onClick={handleLogout} className="w-full h-12 text-[16px] font-medium text-[#ff3b30] hover:bg-black/[0.03]">
+                    {t('tabs.signOut')}
+                  </button>
+                </SheetGroup>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-    </div>
+    </MotionConfig>
+  )
+}
+
+function SidebarLink({ to, label, icon: Icon }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) => `relative h-10 px-3 rounded-[12px] flex items-center gap-3 text-[15px] transition-colors ${
+        isActive ? 'text-[#0071e3] font-semibold' : 'text-[#1d1d1f] hover:bg-black/[0.04]'}`}
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <motion.span layoutId="sidebar-active" className="absolute inset-0 rounded-[12px] bg-[#0071e3]/[0.09]" transition={spring} />}
+          <Icon className="relative w-[18px] h-[18px] flex-shrink-0" />
+          <span className="relative truncate">{label}</span>
+        </>
+      )}
+    </NavLink>
+  )
+}
+
+function TabLink({ to, label, icon: Icon }) {
+  return (
+    <NavLink to={to} className="h-full">
+      {({ isActive }) => (
+        <span className={`h-full flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${isActive ? 'text-[#0071e3]' : 'text-[#8e8e93]'}`}>
+          <motion.span animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }} transition={spring}>
+            <Icon className="w-6 h-6" strokeWidth={isActive ? 2.3 : 1.9} />
+          </motion.span>
+          <span className="truncate max-w-[64px]">{label}</span>
+        </span>
+      )}
+    </NavLink>
+  )
+}
+
+function SheetGroup({ children }) {
+  return <div className="mb-3 rounded-[16px] bg-white overflow-hidden divide-y divide-black/[0.06]">{children}</div>
+}
+
+function SheetRow({ icon: Icon, tint, label, value, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full h-12 px-3 flex items-center gap-3 text-left hover:bg-black/[0.03] active:bg-black/[0.05] transition-colors">
+      <span className="w-8 h-8 rounded-[9px] flex items-center justify-center text-white flex-shrink-0" style={{ background: tint }}>
+        <Icon className="w-[17px] h-[17px]" />
+      </span>
+      <span className="flex-1 text-[16px] text-[#1d1d1f] truncate">{label}</span>
+      {value && <span className="text-[15px] text-[#86868b]">{value}</span>}
+      <LuChevronRight className="w-4 h-4 text-[#c7c7cc]" />
+    </button>
   )
 }

@@ -47,7 +47,7 @@ function PublicOnly() {
 
   const userType = getUserType(user)
   if (userType === 'admin') return <Navigate to="/admin/dashboard" replace />
-  if (userType === 'citizen') return <Navigate to="/citizen/feed" replace />
+  if (userType === 'citizen') return <Navigate to="/citizen/dashboard" replace />
   return <Outlet />
 }
 
@@ -61,7 +61,7 @@ function RequireAuth({ allowedType }) {
   const userType = getUserType(user)
   if (allowedType && userType !== allowedType) {
     if (userType === 'admin') return <Navigate to="/admin/dashboard" replace />
-    if (userType === 'citizen') return <Navigate to="/citizen/feed" replace />
+    if (userType === 'citizen') return <Navigate to="/citizen/dashboard" replace />
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
@@ -80,7 +80,7 @@ export default function App() {
 
       <Route element={<RequireAuth allowedType="citizen" />}>
         <Route path="/citizen" element={<CitizenLayout />}>
-          <Route index element={<Navigate to="feed" replace />} />
+          <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="feed" element={<ComplaintFeed />} />
           <Route path="dashboard" element={<CitizenDashboard />} />
           <Route path="submit" element={<SubmitComplaint />} />

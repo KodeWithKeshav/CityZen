@@ -270,5 +270,35 @@
     "passwordRequired": "Password is required to confirm deletion",
     "accountDeleted": "Your account has been deleted",
     "deleteFailed": "Failed to delete account"
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "heroTitle": "Spotted a problem?",
+    "heroBody": "Report it in under a minute.",
+    "yourReports": "Your reports",
+    "pending": "In progress",
+    "resolved": "Resolved",
+    "total": "Total",
+    "explore": "Explore",
+    "nearby": {
+      "title": "Issues near you",
+      "sub": "See what's happening around you"
+    },
+    "feed": {
+      "title": "Community feed",
+      "sub": "Recent reports from your area"
+    },
+    "reports": {
+      "title": "My reports",
+      "sub": "Track the status of your reports"
+    },
+    "assistant": {
+      "title": "Ask the assistant",
+      "sub": "Get help with anything in CityZen"
+    }
   }
 }
