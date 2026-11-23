@@ -11,12 +11,12 @@ export const TOURS = {
     routes: ['/citizen/submit'],
     steps: [
       { id: 'intro', target: 'submit-progress' },
-      { id: 'photo', target: 'submit-photo', advanceWhen: 'submit-suggestion' },
-      { id: 'suggestion', target: 'submit-suggestion', wait: true },
-      { id: 'continue', target: 'submit-continue', advanceWhen: 'submit-mic' },
+      // The photo is checked automatically; a valid one moves straight on.
+      { id: 'photo', target: 'submit-photo', advanceWhen: 'submit-mic' },
       { id: 'voice', target: 'submit-mic', wait: true, advanceWhen: 'submit-description' },
       { id: 'review', target: 'submit-description', wait: true, advanceWhen: 'submit-map' },
       { id: 'location', target: 'submit-map', wait: true },
+      { id: 'category', target: 'submit-category', wait: true },
       { id: 'send', target: 'submit-send', wait: true },
       { id: 'done', target: null },
     ],

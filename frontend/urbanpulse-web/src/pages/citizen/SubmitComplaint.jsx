@@ -167,10 +167,11 @@ export default function SubmitComplaint() {
     return false
   }, [form.category, location.lat, location.lng])
 
-  // If location arrives after the category was confirmed, check then.
+  // Check for a nearby duplicate once the category (from the photo, or picked
+  // on the confirm step) and the location are both known.
   useEffect(() => {
-    if (step === 1 && form.categoryConfirmed && location.lat != null) checkDuplicate()
-  }, [step, form.categoryConfirmed, location.lat, checkDuplicate])
+    if (step >= 1 && form.category && location.lat != null) checkDuplicate()
+  }, [step, form.category, location.lat, checkDuplicate])
 
   const addVote = async () => {
     if (!duplicate?.complaint) return
@@ -206,14 +207,14 @@ export default function SubmitComplaint() {
 
   const descriptionOk = form.description.trim().length >= DESCRIPTION_MIN && !form.analysis?.hardBlocked
   const canContinue = [
-    !!form.category && form.categoryConfirmed,
+    (!!form.photo.imageUrl && !!form.category) || form.noPhoto,
     descriptionOk,
-    location.lat != null && location.lng != null && !location.geocoding,
+    location.lat != null && location.lng != null && !location.geocoding && !!form.category,
   ][step]
 
   const next = async () => {
     if (!canContinue) return
-    if (step === 0) {
+    if (step === 0 && form.category) {
       setChecking(true)
       const found = await checkDuplicate()
       setChecking(false)
@@ -223,17 +224,12 @@ export default function SubmitComplaint() {
     else submit()
   }
 
-  const switchCategory = (key) => {
-    const detected = (form.photo.detections || []).find(d => d.class === key)
-    if (form.noPhoto || detected) {
-      update({ category: key, categoryConfirmed: true, analysis: null, photo: { ...form.photo, confidence: detected?.confidence ?? form.photo.confidence } })
-      checkedKey.current = null
-    } else {
-      update({ category: key, categoryConfirmed: false })
-      toast(t('flow.photo.notInPhoto', { category: catLabel(key) }), { icon: '📷' })
-      goToStep(0)
-    }
-  }
+  // Category can be changed on the confirm step (or from the description's
+  // "sounds like" hint). The photo's own detection is kept as evidence.
+  const switchCategory = useCallback((key) => {
+    update({ category: key, categoryConfirmed: true })
+    checkedKey.current = null
+  }, [update])
 
   // ---- Submit ----
   const buildTitle = () => {
@@ -271,7 +267,17 @@ export default function SubmitComplaint() {
           tampered: detectLocationTampering(lastPositionRef.current),
         },
         imageValidation: hasPhoto
-          ? { allowUpload: true, confidence: form.photo.confidence, categoryMatch: true, primaryClass: form.category }
+          ? (() => {
+              // Report what the photo actually showed, and whether it matches
+              // the (possibly changed) category.
+              const match = (form.photo.detections || []).find(d => d.class === form.category)
+              return {
+                allowUpload: true,
+                confidence: match?.confidence ?? form.photo.confidence,
+                categoryMatch: !!match,
+                primaryClass: form.photo.primaryClass,
+              }
+            })()
           : undefined,
       }
       const res = await makeApiCall(apiClient.complaints.submit, {
@@ -342,7 +348,7 @@ export default function SubmitComplaint() {
                   exit="exit"
                   transition={{ type: 'spring', stiffness: 420, damping: 38 }}
                 >
-                  {step === 0 && <PhotoStep form={form} update={update} />}
+                  {step === 0 && <PhotoStep form={form} update={update} onValid={() => goToStep(1)} />}
                   {step === 1 && <DescribeStep form={form} update={update} onSwitchCategory={switchCategory} />}
                   {step === 2 && (
                     <ConfirmStep
@@ -350,6 +356,7 @@ export default function SubmitComplaint() {
                       location={location}
                       onLocate={locate}
                       onHideExactChange={v => update({ hideExact: v })}
+                      onCategoryChange={switchCategory}
                       goToStep={goToStep}
                     />
                   )}

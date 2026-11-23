@@ -94,21 +94,12 @@
       },
       "photo": {
         "title": "Take a photo",
-        "body": "Tap Take a photo, or choose one from your gallery. Make sure the whole problem is visible."
-      },
-      "suggestion": {
-        "title": "Check the AI's suggestion",
-        "body": "Our AI recognised the issue. If it's right, tap Yes, that's it. If not, pick a different issue.",
-        "wait": "Add a photo, and I'll continue once the AI has looked at it."
-      },
-      "continue": {
-        "title": "Tap Continue",
-        "body": "Once the issue is confirmed, tap Continue to describe it."
+        "body": "Tap Take a photo, or choose one from your gallery. We'll check it automatically, and if it shows a civic issue you'll see a tick and move on."
       },
       "voice": {
         "title": "Speak your report",
         "body": "Tap the microphone and describe the problem in your own language. Tap it again when you're done.",
-        "wait": "Tap Continue at the bottom, and I'll show you the next step."
+        "wait": "Add a photo, and I'll continue once it has been checked."
       },
       "review": {
         "title": "Check the text",
@@ -119,6 +110,11 @@
         "title": "Confirm the location",
         "body": "Your location comes from your device's GPS. Check that the pin is in the right place.",
         "wait": "Tap Continue, and I'll show you the last step."
+      },
+      "category": {
+        "title": "Check the issue type",
+        "body": "We detected the issue type from your photo. If it is wrong, tap Change and pick the right one.",
+        "wait": "Tap Continue, and I'll show you the next step."
       },
       "send": {
         "title": "Send your report",

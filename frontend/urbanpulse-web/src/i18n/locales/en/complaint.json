@@ -8,18 +8,48 @@
     "stepOf": "STEP {{current}} OF {{total}}"
   },
   "categories": {
-    "pothole": { "label": "POTHOLE", "desc": "Asphalt rupture, crater, or severe road decay" },
-    "fallen_tree": { "label": "FALLEN TREE", "desc": "Foliage or timber obstructing thoroughfare" },
-    "garbage_dumping": { "label": "GARBAGE DUMPING", "desc": "Illegal municipal or commercial waste deposit" },
-    "stray_cattle": { "label": "STRAY CATTLE", "desc": "Livestock impeding transit or vehicular corridors" },
-    "fallen_electric_pole": { "label": "FALLEN ELECTRIC POLE", "desc": "Damaged pole, exposed wiring, or transformer failure" },
-    "concrete_structure_damage": { "label": "STRUCTURAL DAMAGE", "desc": "Fissures, bridge wear, or pavement subsidence" },
-    "road_waterlogging": { "label": "ROAD WATERLOGGING", "desc": "Stagnant monsoon or burst main runoff" }
+    "pothole": {
+      "label": "POTHOLE",
+      "desc": "Asphalt rupture, crater, or severe road decay"
+    },
+    "fallen_tree": {
+      "label": "FALLEN TREE",
+      "desc": "Foliage or timber obstructing thoroughfare"
+    },
+    "garbage_dumping": {
+      "label": "GARBAGE DUMPING",
+      "desc": "Illegal municipal or commercial waste deposit"
+    },
+    "stray_cattle": {
+      "label": "STRAY CATTLE",
+      "desc": "Livestock impeding transit or vehicular corridors"
+    },
+    "fallen_electric_pole": {
+      "label": "FALLEN ELECTRIC POLE",
+      "desc": "Damaged pole, exposed wiring, or transformer failure"
+    },
+    "concrete_structure_damage": {
+      "label": "STRUCTURAL DAMAGE",
+      "desc": "Fissures, bridge wear, or pavement subsidence"
+    },
+    "road_waterlogging": {
+      "label": "ROAD WATERLOGGING",
+      "desc": "Stagnant monsoon or burst main runoff"
+    }
   },
   "privacyLevels": {
-    "exact": { "label": "EXACT GPS", "desc": "±5–10m survey coordinate precision" },
-    "street": { "label": "STREET LEVEL", "desc": "±25m corridor precision" },
-    "area": { "label": "NEIGHBORHOOD", "desc": "±150m ward radius approximation" }
+    "exact": {
+      "label": "EXACT GPS",
+      "desc": "±5–10m survey coordinate precision"
+    },
+    "street": {
+      "label": "STREET LEVEL",
+      "desc": "±25m corridor precision"
+    },
+    "area": {
+      "label": "NEIGHBORHOOD",
+      "desc": "±150m ward radius approximation"
+    }
   },
   "languages": {
     "en": "English",
@@ -91,18 +121,18 @@
     },
     "photo": {
       "heading": "Show us the problem",
-      "hint": "Take a clear photo. We'll recognise the issue for you.",
+      "hint": "Take a clear photo of the problem. We'll check it automatically.",
       "take": "Take a photo",
       "choose": "Choose from gallery",
       "dropHint": "or drop an image here",
       "uploading": "Uploading photo…",
-      "analyzing": "Looking at your photo…",
+      "analyzing": "Checking your photo…",
       "detected": "Looks like {{category}}",
       "confirmQ": "Is that right?",
       "yes": "Yes, that's it",
       "change": "Pick a different issue",
       "pickTitle": "What's the issue?",
-      "noIssue": "We couldn't spot a civic issue in this photo.",
+      "noIssue": "We couldn't spot a civic issue in this photo. Please try another one.",
       "notInPhoto": "This photo doesn't seem to show {{category}}.",
       "retake": "Retake photo",
       "continueWithout": "Continue without a photo",
@@ -110,7 +140,9 @@
       "confidence": "{{value}}% match",
       "failed": "Photo check failed. Please try again.",
       "tooLarge": "Image must be 10 MB or smaller.",
-      "notImage": "Please choose an image file."
+      "notImage": "Please choose an image file.",
+      "verified": "Photo verified",
+      "tryAnother": "Try another photo"
     },
     "describe": {
       "heading": "Tell us what's wrong",
@@ -153,7 +185,11 @@
       "where": "Where",
       "noPhoto": "No photo",
       "needLocation": "Set the location to continue.",
-      "edit": "Edit"
+      "edit": "Edit",
+      "change": "Change",
+      "chooseIssue": "Choose the issue type",
+      "detected": "Detected from your photo",
+      "mismatchNote": "Your photo doesn't seem to show this, so an official may double-check it."
     },
     "duplicate": {
       "title": "Already reported nearby",

@@ -1,113 +1,108 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import {
-  LuCamera, LuImagePlus, LuSparkles, LuCheck, LuRotateCcw, LuTriangleAlert, LuChevronRight,
-} from 'react-icons/lu'
+import { LuCamera, LuImagePlus, LuRotateCcw, LuScanLine } from 'react-icons/lu'
 import { makeApiCall, apiClient } from '../../services/api'
-import { CATEGORIES, CATEGORY_KEYS, categoryMeta, MAX_IMAGE_BYTES, spring } from './constants'
+import { CATEGORY_KEYS, MAX_IMAGE_BYTES, spring } from './constants'
 import { uploadToCloudinary } from './helpers'
 import { Button, StepHeading } from './ui'
 
+const emptyPhoto = { previewUrl: null, imageUrl: null, detections: [], primaryClass: null, confidence: null }
+const ADVANCE_DELAY_MS = 1300
+
 /**
- * Step 1: photo first. SAM3 looks at the photo (no category sent), the
- * citizen confirms the suggested category or picks another one.
+ * Step 1: the citizen only adds a photo. It is uploaded and checked by the
+ * SAM3 workflow behind a scan animation; a valid civic issue shows a tick
+ * and the flow moves on by itself, an invalid photo shows a cross and asks
+ * for another. The detected category is kept silently and shown (and can be
+ * changed) on the final confirm step.
  *
  * form fields used: category, categoryConfirmed, noPhoto,
  * photo { previewUrl, imageUrl, detections, primaryClass, confidence }
  */
-export default function PhotoStep({ form, update }) {
+export default function PhotoStep({ form, update, onValid }) {
   const { t } = useTranslation('complaint')
   const cameraRef = useRef(null)
   const galleryRef = useRef(null)
-  const [phase, setPhase] = useState(form.photo.imageUrl ? 'result' : 'idle') // idle|uploading|analyzing|result|error
+  const advanceTimer = useRef(null)
+  const { photo } = form
+  // idle | uploading | scanning | valid | invalid
+  const [phase, setPhase] = useState(photo.imageUrl ? 'valid' : 'idle')
   const [progress, setProgress] = useState(0)
-  const [error, setError] = useState(null)
-  const [picking, setPicking] = useState(form.noPhoto && !form.categoryConfirmed)
-  const [mismatch, setMismatch] = useState(null) // category key the photo doesn't show
+  const [message, setMessage] = useState('')
   const [dragOver, setDragOver] = useState(false)
 
-  const catLabel = key => t(`flow.cat.${key}`)
-  const { photo } = form
-  const detectedKeys = (photo.detections || []).map(d => d.class)
+  useEffect(() => () => clearTimeout(advanceTimer.current), [])
 
   const reset = () => {
+    clearTimeout(advanceTimer.current)
     if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
-    update({
-      category: '', categoryConfirmed: false, noPhoto: false,
-      photo: { previewUrl: null, imageUrl: null, detections: [], primaryClass: null, confidence: null },
-    })
-    setPhase('idle'); setError(null); setPicking(false); setMismatch(null); setProgress(0)
+    update({ category: '', categoryConfirmed: false, noPhoto: false, photo: { ...emptyPhoto } })
+    setPhase('idle'); setMessage(''); setProgress(0)
+  }
+
+  const fail = (text) => {
+    setMessage(text)
+    setPhase('invalid')
   }
 
   const handleFile = async (file) => {
     if (!file) return
-    if (!file.type?.startsWith('image/')) { setError(t('flow.photo.notImage')); setPhase('error'); return }
-    if (file.size > MAX_IMAGE_BYTES) { setError(t('flow.photo.tooLarge')); setPhase('error'); return }
+    clearTimeout(advanceTimer.current)
+    if (!file.type?.startsWith('image/')) return fail(t('flow.photo.notImage'))
+    if (file.size > MAX_IMAGE_BYTES) return fail(t('flow.photo.tooLarge'))
 
     if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
     const previewUrl = URL.createObjectURL(file)
-    update({
-      category: '', categoryConfirmed: false, noPhoto: false,
-      photo: { previewUrl, imageUrl: null, detections: [], primaryClass: null, confidence: null },
-    })
-    setError(null); setMismatch(null); setPicking(false); setProgress(0)
+    update({ category: '', categoryConfirmed: false, noPhoto: false, photo: { ...emptyPhoto, previewUrl } })
+    setMessage(''); setProgress(0)
     setPhase('uploading')
 
     try {
       const imageUrl = await uploadToCloudinary(file, setProgress)
-      setPhase('analyzing')
-      const result = await makeApiCall(apiClient.imageAnalysis.validate, {
-        method: 'POST',
-        body: JSON.stringify({ imageUrl }),
-        timeoutMs: 60000,
-      })
-      if (result.success === false) throw new Error(result.message || 'validation failed')
+      setPhase('scanning')
+      const [result] = await Promise.all([
+        makeApiCall(apiClient.imageAnalysis.validate, {
+          method: 'POST',
+          body: JSON.stringify({ imageUrl }),
+          timeoutMs: 60000,
+        }),
+        new Promise(r => setTimeout(r, 1200)), // let the scan animation play at least once
+      ])
+      if (result.success === false) throw new Error('validation failed')
 
       const detections = Array.isArray(result.detections) ? result.detections : []
       const primary = CATEGORY_KEYS.includes(result.primaryClass) ? result.primaryClass : null
+      if (!primary) {
+        update({ photo: { ...emptyPhoto, previewUrl } })
+        return fail(t('flow.photo.noIssue'))
+      }
+
       update({
-        category: primary || '',
-        categoryConfirmed: false,
-        photo: { previewUrl, imageUrl, detections, primaryClass: primary, confidence: primary ? result.confidence : null },
+        category: primary,
+        categoryConfirmed: true,
+        photo: { previewUrl, imageUrl, detections, primaryClass: primary, confidence: result.confidence ?? null },
       })
-      setPhase('result')
+      setPhase('valid')
+      advanceTimer.current = setTimeout(() => onValid?.(), ADVANCE_DELAY_MS)
     } catch {
-      setError(t('flow.photo.failed'))
-      setPhase('error')
+      update({ photo: { ...emptyPhoto, previewUrl } })
+      fail(t('flow.photo.failed'))
     }
   }
 
   const onInput = e => { handleFile(e.target.files?.[0]); e.target.value = '' }
 
-  const choose = (key) => {
-    if (form.noPhoto) {
-      update({ category: key, categoryConfirmed: true })
-      return
-    }
-    const det = (photo.detections || []).find(d => d.class === key)
-    if (det) {
-      update({ category: key, categoryConfirmed: true, photo: { ...photo, confidence: det.confidence ?? photo.confidence } })
-      setMismatch(null); setPicking(false)
-    } else {
-      setMismatch(key)
-    }
-  }
-
-  const continueWithoutPhoto = (key = mismatch) => {
+  const continueWithoutPhoto = () => {
+    clearTimeout(advanceTimer.current)
     if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl)
-    update({
-      noPhoto: true,
-      category: key || '',
-      categoryConfirmed: !!key,
-      photo: { previewUrl: null, imageUrl: null, detections: [], primaryClass: null, confidence: null },
-    })
-    setPhase('idle'); setMismatch(null); setError(null); setPicking(!key)
+    update({ noPhoto: true, category: '', categoryConfirmed: false, photo: { ...emptyPhoto } })
+    setPhase('idle')
+    onValid?.()
   }
 
-  const busy = phase === 'uploading' || phase === 'analyzing'
   const hasPreview = !!photo.previewUrl
-  const suggestion = photo.primaryClass
+  const busy = phase === 'uploading' || phase === 'scanning'
 
   return (
     <div>
@@ -117,14 +112,8 @@ export default function PhotoStep({ form, update }) {
       <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={onInput} />
 
       <AnimatePresence mode="wait" initial={false}>
-        {!hasPreview && !form.noPhoto && (
-          <motion.div
-            key="drop"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={spring}
-          >
+        {!hasPreview ? (
+          <motion.div key="drop" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }} transition={spring}>
             <div
               data-tour="submit-photo"
               onDragOver={e => { e.preventDefault(); setDragOver(true) }}
@@ -146,40 +135,43 @@ export default function PhotoStep({ form, update }) {
               </div>
               <p className="mt-4 text-[13px] text-[#86868b] hidden sm:block">{t('flow.photo.dropHint')}</p>
             </div>
+            {phase === 'invalid' && message && (
+              <p className="mt-4 text-center text-[15px] text-[#d70015]">{message}</p>
+            )}
             <div className="mt-5 text-center">
-              <button type="button" onClick={() => continueWithoutPhoto(null)} className="text-[15px] text-[#0066cc] hover:underline">
+              <button type="button" onClick={continueWithoutPhoto} className="text-[15px] text-[#0066cc] hover:underline">
                 {t('flow.photo.noPhoto')}
               </button>
             </div>
           </motion.div>
-        )}
+        ) : (
+          <motion.div key="preview" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={spring}>
+            <div data-tour="submit-photo" className="relative rounded-[28px] overflow-hidden bg-black aspect-[4/3] shadow-[0_8px_30px_rgba(0,0,0,0.1)]">
+              <motion.img
+                src={photo.previewUrl}
+                alt=""
+                className="absolute inset-0 w-full h-full object-cover"
+                animate={{ scale: phase === 'valid' ? 1.03 : 1, filter: phase === 'invalid' ? 'grayscale(0.6) brightness(0.75)' : 'grayscale(0) brightness(1)' }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              />
 
-        {hasPreview && (
-          <motion.div
-            key="preview"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={spring}
-          >
-            <div className="relative rounded-[28px] overflow-hidden bg-black/5 aspect-[4/3] shadow-[0_8px_30px_rgba(0,0,0,0.08)]">
-              <img src={photo.previewUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-
-              {/* Scanning overlay while uploading / analyzing */}
+              {/* Scanning: dim + sweeping light bar + corner brackets */}
               <AnimatePresence>
                 {busy && (
-                  <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <div className="absolute inset-0 bg-black/25" />
-                    {phase === 'analyzing' && (
+                  <motion.div className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
+                    <div className="absolute inset-0 bg-black/30" />
+                    <ScanFrame />
+                    {phase === 'scanning' && (
                       <motion.div
-                        className="absolute inset-x-0 h-28 bg-gradient-to-b from-transparent via-white/45 to-transparent"
-                        animate={{ top: ['-20%', '100%'] }}
-                        transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                        className="absolute inset-x-0 h-24"
+                        style={{ background: 'linear-gradient(to bottom, transparent, rgba(41,151,255,0.35) 45%, rgba(255,255,255,0.9) 50%, rgba(41,151,255,0.35) 55%, transparent)' }}
+                        animate={{ top: ['-15%', '92%', '-15%'] }}
+                        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
                       />
                     )}
                     <div className="absolute inset-x-0 bottom-0 p-5">
                       <div className="flex items-center gap-2 text-white text-[15px] font-medium drop-shadow">
-                        <LuSparkles className="w-4 h-4" />
+                        <LuScanLine className="w-4 h-4" />
                         {phase === 'uploading' ? t('flow.photo.uploading') : t('flow.photo.analyzing')}
                       </div>
                       {phase === 'uploading' && (
@@ -192,105 +184,43 @@ export default function PhotoStep({ form, update }) {
                 )}
               </AnimatePresence>
 
-              {!busy && (
-                <motion.div className="absolute top-4 right-4" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
-                  <Button variant="light" icon={LuRotateCcw} className="h-10 px-4 text-[14px]" onClick={reset}>{t('flow.photo.retake')}</Button>
-                </motion.div>
-              )}
+              {/* Result badge */}
+              <AnimatePresence>
+                {(phase === 'valid' || phase === 'invalid') && (
+                  <motion.div key={phase} className="absolute inset-0 flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <ResultMark ok={phase === 'valid'} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* Result card */}
-            <AnimatePresence mode="wait">
-              {phase === 'result' && suggestion && !picking && !mismatch && (
-                <SuggestionCard
-                  key="suggest"
-                  label={catLabel(form.category || suggestion)}
-                  categoryKey={form.category || suggestion}
-                  confidence={photo.confidence}
-                  confirmed={form.categoryConfirmed}
-                  onYes={() => update({ categoryConfirmed: true })}
-                  onChange={() => { setPicking(true); update({ categoryConfirmed: false }) }}
-                  t={t}
-                />
-              )}
-              {(phase === 'error' || (phase === 'result' && !suggestion)) && !picking && (
-                <Notice
-                  key="noissue"
-                  tone="warn"
-                  text={phase === 'error' ? error : t('flow.photo.noIssue')}
-                  actions={[
-                    { label: t('flow.photo.retake'), onClick: reset, variant: 'primary', icon: LuRotateCcw },
-                    { label: t('flow.photo.continueWithout'), onClick: () => continueWithoutPhoto(null), variant: 'secondary' },
-                  ]}
-                />
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-
-        {!hasPreview && form.noPhoto && phase === 'error' && (
-          <Notice key="err" tone="warn" text={error} actions={[{ label: t('flow.photo.retake'), onClick: reset, variant: 'primary' }]} />
-        )}
-      </AnimatePresence>
-
-      {/* Category picker */}
-      <AnimatePresence>
-        {(picking || form.noPhoto) && (
-          <motion.div
-            key="picker"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={spring}
-            className="mt-6"
-          >
-            <p className="text-[17px] font-semibold text-[#1d1d1f] mb-3">{t('flow.photo.pickTitle')}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {CATEGORIES.map(({ key, Icon, tint }, i) => {
-                const selected = form.category === key && form.categoryConfirmed
-                const inPhoto = !form.noPhoto && detectedKeys.includes(key)
-                return (
-                  <motion.button
-                    key={key}
-                    type="button"
-                    onClick={() => choose(key)}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...spring, delay: i * 0.03 }}
-                    whileTap={{ scale: 0.96 }}
-                    className={`relative text-left rounded-[20px] p-4 bg-white transition-shadow duration-200 focus:outline-none
-                      focus-visible:ring-4 focus-visible:ring-[#0071e3]/30 ${selected
-                        ? 'ring-2 ring-[#0071e3] shadow-[0_4px_16px_rgba(0,113,227,0.15)]'
-                        : 'ring-1 ring-black/[0.06] hover:shadow-[0_4px_16px_rgba(0,0,0,0.06)]'}`}
-                  >
-                    <span className="w-10 h-10 rounded-[12px] flex items-center justify-center mb-3" style={{ background: `${tint}22`, color: tint }}>
-                      <Icon className="w-5 h-5" />
-                    </span>
-                    <span className="block text-[15px] font-medium text-[#1d1d1f] leading-tight">{catLabel(key)}</span>
-                    {inPhoto && <span className="absolute top-3 right-3 w-2 h-2 rounded-[9999px] bg-[#34c759]" aria-hidden />}
-                    {selected && (
-                      <motion.span layoutId="cat-check" className="absolute top-3 right-3 w-6 h-6 rounded-[9999px] bg-[#0071e3] text-white flex items-center justify-center">
-                        <LuCheck className="w-3.5 h-3.5" strokeWidth={3} />
-                      </motion.span>
-                    )}
-                  </motion.button>
-                )
-              })}
+            {/* Below the photo */}
+            <div className="mt-4 min-h-[52px]">
+              <AnimatePresence mode="wait">
+                {phase === 'valid' && (
+                  <motion.div key="ok" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center justify-between gap-3">
+                    <p className="text-[17px] font-semibold text-[#1d1d1f]">{t('flow.photo.verified')}</p>
+                    <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 text-[15px] text-[#0066cc] hover:underline">
+                      <LuRotateCcw className="w-4 h-4" /> {t('flow.photo.retake')}
+                    </button>
+                  </motion.div>
+                )}
+                {phase === 'invalid' && (
+                  <motion.div key="bad" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring}>
+                    <p className="text-[15px] text-[#1d1d1f] leading-snug text-center">{message}</p>
+                    <div className="mt-4 flex flex-col sm:flex-row gap-2 justify-center">
+                      <Button icon={LuRotateCcw} onClick={() => galleryRef.current?.click()}>{t('flow.photo.tryAnother')}</Button>
+                      <Button variant="secondary" icon={LuCamera} onClick={() => cameraRef.current?.click()}>{t('flow.photo.take')}</Button>
+                    </div>
+                    <div className="mt-3 text-center">
+                      <button type="button" onClick={continueWithoutPhoto} className="text-[14px] text-[#0066cc] hover:underline">
+                        {t('flow.photo.continueWithout')}
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
-
-            <AnimatePresence>
-              {mismatch && (
-                <Notice
-                  key="mismatch"
-                  tone="warn"
-                  text={t('flow.photo.notInPhoto', { category: catLabel(mismatch) })}
-                  actions={[
-                    { label: t('flow.photo.retake'), onClick: reset, variant: 'primary', icon: LuRotateCcw },
-                    { label: t('flow.photo.continueWithout'), onClick: () => continueWithoutPhoto(mismatch), variant: 'secondary' },
-                  ]}
-                />
-              )}
-            </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>
@@ -298,88 +228,53 @@ export default function PhotoStep({ form, update }) {
   )
 }
 
-function SuggestionCard({ label, categoryKey, confidence, confirmed, onYes, onChange, t }) {
-  const meta = categoryMeta(categoryKey)
-  const Icon = meta?.Icon
+// Four animated corner brackets, like a camera focus frame.
+function ScanFrame() {
+  const corner = 'absolute w-9 h-9 border-white/90'
   return (
-    <motion.div
-      data-tour="submit-suggestion"
-      initial={{ opacity: 0, y: 14, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={spring}
-      className="mt-5 rounded-[24px] bg-white p-5 ring-1 ring-black/[0.05] shadow-[0_4px_24px_rgba(0,0,0,0.05)]"
-    >
-      <div className="flex items-center gap-4">
-        {Icon && (
-          <span className="w-12 h-12 rounded-[14px] flex items-center justify-center flex-shrink-0" style={{ background: `${meta.tint}22`, color: meta.tint }}>
-            <Icon className="w-6 h-6" />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-[#0066cc] flex items-center gap-1">
-            <LuSparkles className="w-3.5 h-3.5" />
-            {typeof confidence === 'number' && t('flow.photo.confidence', { value: Math.round(confidence * 100) })}
-          </p>
-          <p className="text-[19px] font-semibold tracking-[-0.01em] text-[#1d1d1f] truncate">{t('flow.photo.detected', { category: label })}</p>
-        </div>
-        <AnimatePresence>
-          {confirmed && (
-            <motion.span
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 22 }}
-              className="w-8 h-8 rounded-[9999px] bg-[#34c759] text-white flex items-center justify-center flex-shrink-0"
-            >
-              <LuCheck className="w-4 h-4" strokeWidth={3} />
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </div>
-      {!confirmed && (
-        <div className="mt-4">
-          <p className="text-[15px] text-[#6e6e73] mb-3">{t('flow.photo.confirmQ')}</p>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Button variant="blue" icon={LuCheck} onClick={onYes} className="sm:flex-1">{t('flow.photo.yes')}</Button>
-            <Button variant="secondary" onClick={onChange} className="sm:flex-1">
-              {t('flow.photo.change')} <LuChevronRight className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-      )}
-      {confirmed && (
-        <button type="button" onClick={onChange} className="mt-3 text-[14px] text-[#0066cc] hover:underline">
-          {t('flow.photo.change')}
-        </button>
-      )}
+    <motion.div className="absolute inset-6" initial={{ scale: 1.06, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }}>
+      <motion.div className="absolute inset-0" animate={{ scale: [1, 0.98, 1] }} transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}>
+        <span className={`${corner} top-0 left-0 border-t-[3px] border-l-[3px] rounded-tl-[14px]`} />
+        <span className={`${corner} top-0 right-0 border-t-[3px] border-r-[3px] rounded-tr-[14px]`} />
+        <span className={`${corner} bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-[14px]`} />
+        <span className={`${corner} bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-[14px]`} />
+      </motion.div>
     </motion.div>
   )
 }
 
-export function Notice({ tone = 'warn', text, actions = [] }) {
-  const toneCls = tone === 'warn' ? 'bg-[#fff8eb] ring-[#ff9f0a]/25' : 'bg-[#f5f5f7] ring-black/5'
+// Big animated tick (valid) or cross (invalid) in the middle of the photo.
+function ResultMark({ ok }) {
+  const color = ok ? '#34c759' : '#ff3b30'
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={spring}
-      className={`mt-5 rounded-[22px] p-5 ring-1 ${toneCls}`}
-    >
-      <div className="flex gap-3">
-        <LuTriangleAlert className="w-5 h-5 text-[#ff9f0a] flex-shrink-0 mt-0.5" />
-        <p className="text-[15px] text-[#1d1d1f] leading-snug">{text}</p>
-      </div>
-      {actions.length > 0 && (
-        <div className="mt-4 flex flex-col sm:flex-row gap-2">
-          {actions.map(a => (
-            <Button key={a.label} variant={a.variant || 'secondary'} icon={a.icon} onClick={a.onClick} className="h-11 text-[14px] sm:flex-1">
-              {a.label}
-            </Button>
-          ))}
-        </div>
-      )}
-    </motion.div>
+    <div className="relative w-28 h-28">
+      <motion.span
+        className="absolute inset-0 rounded-[9999px] backdrop-blur-md"
+        style={{ background: `${color}e6`, boxShadow: `0 12px 40px ${color}66` }}
+        initial={{ scale: 0 }}
+        animate={{ scale: 1 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 16 }}
+      />
+      <motion.span
+        className="absolute inset-0 rounded-[9999px]"
+        style={{ background: color }}
+        initial={{ scale: 1, opacity: 0.6 }}
+        animate={{ scale: 1.7, opacity: 0 }}
+        transition={{ duration: 0.9, delay: 0.15, ease: 'easeOut' }}
+      />
+      <motion.svg viewBox="0 0 52 52" className="absolute inset-0 w-full h-full" animate={ok ? undefined : { x: [0, -6, 6, -4, 4, 0] }} transition={{ duration: 0.45, delay: 0.5 }}>
+        {ok ? (
+          <motion.path d="M15 27 L23 35 L38 19" fill="none" stroke="white" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round"
+            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.2, ease: [0.65, 0, 0.35, 1] }} />
+        ) : (
+          <>
+            <motion.path d="M18 18 L34 34" fill="none" stroke="white" strokeWidth="4.5" strokeLinecap="round"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.25, delay: 0.2 }} />
+            <motion.path d="M34 18 L18 34" fill="none" stroke="white" strokeWidth="4.5" strokeLinecap="round"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.25, delay: 0.38 }} />
+          </>
+        )}
+      </motion.svg>
+    </div>
   )
 }
