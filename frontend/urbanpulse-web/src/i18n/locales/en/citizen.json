@@ -312,6 +312,31 @@
     "recentTitle": "Recent in your city",
     "seeAll": "See all",
     "byType": "Report by type",
-    "noRecent": "No reports yet. Be the first!"
+    "noRecent": "No reports yet. Be the first!",
+    "getStarted": "Get started with CityZen",
+    "guidesTitle": "Helpful guides",
+    "viewAll": "View all",
+    "guides": {
+      "report": {
+        "title": "How to report an issue",
+        "tag": "Getting started",
+        "question": "How do I report an issue?"
+      },
+      "after": {
+        "title": "What happens after you report",
+        "tag": "Tracking",
+        "question": "What happens after I report?"
+      },
+      "priority": {
+        "title": "How priority is decided",
+        "tag": "Priority",
+        "question": "How is priority decided?"
+      },
+      "emergency": {
+        "title": "What to do in an emergency",
+        "tag": "Safety",
+        "question": "What should I do in an emergency?"
+      }
+    }
   }
 }

@@ -189,7 +189,7 @@ export default function CitizenLayout() {
         {/* ─── Mobile tab bar ─── */}
         {!inSubmitFlow && (
           <nav
-            className="cz-flow md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#f0f4f9]/95 backdrop-blur-2xl backdrop-saturate-150"
+            className="cz-flow md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-black/[0.06] bg-white/90 backdrop-blur-2xl backdrop-saturate-150"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             aria-label="Primary"
           >
@@ -205,19 +205,21 @@ export default function CitizenLayout() {
                   whileHover={{ scale: 1.05 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 18 }}
                   className="-mt-7 w-[60px] h-[60px] rounded-[9999px] text-white flex items-center justify-center
-                    bg-gradient-to-b from-[#4c8df6] to-[#0b57d0] ring-[5px] ring-[#f0f4f9]
-                    shadow-[0_10px_24px_rgba(11,87,208,0.4),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                    bg-gradient-to-b from-[#2997ff] to-[#0071e3] ring-[5px] ring-white
+                    shadow-[0_10px_24px_rgba(0,113,227,0.42),inset_0_1px_0_rgba(255,255,255,0.35)]"
                 >
                   <LuPlus className="w-7 h-7" strokeWidth={2.6} />
                 </motion.button>
               </div>
               <TabLink to="/citizen/map" label={t('tabs.map')} icon={LuMap} />
-              <button type="button" onClick={() => setMoreOpen(true)} className="h-full flex flex-col items-center justify-center gap-1">
-                <span className="relative w-16 h-8 flex items-center justify-center">
-                  {moreOpen && <span className="absolute inset-0 rounded-[9999px] bg-[#c2e7ff]" />}
-                  <LuEllipsis className={`relative w-[22px] h-[22px] ${moreOpen ? 'text-[#001d35]' : 'text-[#444746]'}`} />
-                </span>
-                <span className={`text-[12px] ${moreOpen ? 'font-semibold text-[#1f1f1f]' : 'font-medium text-[#444746]'}`}>{t('tabs.more')}</span>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                aria-label={t('tabs.more')}
+                className={`h-full flex flex-col items-center justify-center gap-1 transition-colors ${moreOpen ? 'text-[#0071e3]' : 'text-[#6e6e73]'}`}
+              >
+                <LuEllipsis className="w-[26px] h-[26px]" />
+                <span className="text-[12px] font-medium">{t('tabs.more')}</span>
               </button>
             </div>
           </nav>
@@ -305,14 +307,14 @@ function SidebarLink({ to, label, icon: Icon }) {
 
 function TabLink({ to, label, icon: Icon }) {
   return (
-    <NavLink to={to} className="h-full">
+    <NavLink to={to} className="h-full" aria-label={label}>
       {({ isActive }) => (
-        <span className="h-full flex flex-col items-center justify-center gap-1">
-          <span className="relative w-16 h-8 flex items-center justify-center">
-            {isActive && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-[9999px] bg-[#c2e7ff]" transition={spring} />}
-            <Icon className={`relative w-[22px] h-[22px] transition-colors ${isActive ? 'text-[#001d35]' : 'text-[#444746]'}`} strokeWidth={isActive ? 2.4 : 1.9} />
-          </span>
-          <span className={`text-[12px] truncate max-w-[72px] transition-colors ${isActive ? 'font-semibold text-[#1f1f1f]' : 'font-medium text-[#444746]'}`}>{label}</span>
+        <span className={`relative h-full flex flex-col items-center justify-center gap-1 transition-colors ${isActive ? 'text-[#0071e3]' : 'text-[#6e6e73]'}`}>
+          {isActive && <motion.span layoutId="tab-indicator" className="absolute top-0 w-10 h-[3px] rounded-b-[4px] bg-[#0071e3]" transition={spring} />}
+          <motion.span animate={{ scale: isActive ? 1.08 : 1 }} transition={spring}>
+            <Icon className="w-[26px] h-[26px]" strokeWidth={isActive ? 2.3 : 1.9} />
+          </motion.span>
+          <span className={`text-[12px] truncate max-w-[72px] ${isActive ? 'font-semibold' : 'font-medium'}`}>{label}</span>
         </span>
       )}
     </NavLink>
